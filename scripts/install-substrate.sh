@@ -73,6 +73,9 @@ main() {
           --image-repo="${SUBSTRATE_IMAGE_REPO}" \
           --image-tag="${SUBSTRATE_VERSION}" \
           --storage-bucket-name="${BUCKET_NAME}" \
+          --snapshot-location="${SNAPSHOT_LOCATION}" \
+          --snapshot-transfer-gsa-name="${SNAPSHOT_TRANSFER_GSA_NAME}" \
+          --cordon-system-infra-components \
           --sandbox-classes="${SANDBOX_CLASSES}" \
           --credential-provider='{"name":"k8s.io"}' \
           --ingress-allowed-spiffe-ids="${allowed_spiffe_ids}"

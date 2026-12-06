@@ -20,7 +20,8 @@ Use this runbook to deliver a 3-hour technical workshop or a 45-minute executive
 Run these steps before attendees enter the room so images, Golden Snapshots, and warm workers are already cached:
 
 ```bash
-# 1. Confirm GKE cluster credentials and Layer 2 install
+# 1. Confirm local CLI tools, GKE cluster credentials, and Layer 2 install
+make install-tools
 make kubeconfig
 make preflight
 
@@ -29,7 +30,8 @@ make render-templates
 make base-apply
 make workerpools-apply
 
-# 3. Clean any leftover demo actors from previous rehearsals
+# 3. Optional full rehearsal check across all 8 labs, then reset clean
+# make verify-labs
 make labs-clean
 
 # 4. Verify live status snapshot

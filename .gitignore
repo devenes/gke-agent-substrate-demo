@@ -18,11 +18,13 @@ terraform.rc
 
 # Local environment and rendered manifests
 .env
+.env.images
 .ate-dev-env.sh
 manifests/substrate/rendered/
 bin/
 dist/
 *.token
+*.log
 
 # Go build and test outputs
 *.test

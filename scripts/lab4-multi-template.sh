@@ -21,6 +21,7 @@ ensure_rendered_templates
 
 echo "=== Lab 4: Multi-Template Shared WorkerPool & Cross-Atespace Isolation ==="
 kubectl apply -f manifests/k8s/workerpools/pool-shared.yaml
+wait_for_workerpool "workshop-shared" 1
 ensure_atespace "tenant-alpha"
 ensure_atespace "tenant-beta"
 

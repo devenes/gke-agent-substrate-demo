@@ -11,8 +11,8 @@ Agent Substrate is a CNCF Sandbox open-source, zero-trust runtime for running st
 This repository follows a strict **two-layer separation of concerns**:
 
 1. **Layer 1: Cloud Infrastructure ([`terraform/`](terraform/))**
-   - Uses `hashicorp/google` and `hashicorp/google-beta` (`~> 6.0`) only. Zero Kubernetes or Helm providers are mixed into Terraform state.
-   - Provisions all required GCP APIs, a custom VPC with secondary Pod/Service ranges and Cloud NAT, a regional GCS snapshot bucket, a separate GCS sandbox assets bucket, an Artifact Registry Docker repository, least-privilege Workload Identity Federation IAM (with zero snapshot-bucket roles on `atelet`), a **GKE Standard 1.37+** cluster (Dataplane V2 + `PodCertificateRequest` / `ClusterTrustBundle` APIs), and **4 isolated node pools**:
+   - Uses `hashicorp/google` and `hashicorp/google-beta` (`~> 8.0`) only. Zero Kubernetes or Helm providers are mixed into Terraform state.
+   - Provisions all required GCP APIs, a custom VPC with secondary Pod/Service ranges and Cloud NAT, private GKE Standard 1.37+ nodes (`enable_private_nodes = true`, `initial_node_count = 0`, Dataplane V2, `PodCertificateRequest` / `ClusterTrustBundle` APIs), a regional GCS snapshot bucket, a separate GCS sandbox assets bucket, an Artifact Registry Docker repository, least-privilege Workload Identity Federation IAM (with zero snapshot-bucket roles on `atelet`), and **4 isolated node pools**:
      - `ate-system-infra` (`e2-standard-4`, tainted): Control plane (`ate-api-server`, `ate-controller`, `atenet-router`, `atenet-egress`, `k8s-credential-provider`, `ate-idp-server`, `podcertcontroller`).
      - `ate-postgres` (`e2-standard-4`, tainted): Bundled PostgreSQL state store.
      - `ate-workers-gvisor` (`c3-standard-4`, uniform x86, `auto_upgrade=false`, no Spot, high-density `sysctls`): gVisor worker pools.
@@ -75,7 +75,7 @@ See [`docs/04-labs-step-by-step-guide.md`](docs/04-labs-step-by-step-guide.md) f
 | :--- | :--- | :--- | :--- |
 | `make lab1` | **1. Full-State Persistence & Teleport** | [`lab1-state-teleport.sh`](scripts/lab1-state-teleport.sh) | Preserves RAM, rootfs, and `durableDir` counters across `--mode=sync` suspend and on-demand wakeup while reading live `actorMetadata`. |
 | `make lab2` | **2. Snapshot Fidelity Modes** | [`lab2-snapshot-fidelities.sh`](scripts/lab2-snapshot-fidelities.sh) | Compares `MEMORY` (`3/3/3`), `ROOTFS` (`1/3/3`), and `VOLUMES` (`1/1/3`) checkpoints side by side on the same image. |
-| `make lab3` | **3. High-Density Multiplexing** | [`lab3-density-multiplex.sh`](scripts/lab3-density-multiplex.sh) | Multiplexes 12 stateful actors across 2 warm worker Pods over SPIFFE mTLS with zero Kubernetes Pod churn. |
+| `make lab3` | **3. High-Density Multiplexing** | [`lab3-density-multiplex.sh`](scripts/lab3-density-multiplex.sh) | Multiplexes 12 stateful actors across 2 warm worker Pods in two waves over SPIFFE mTLS, verifying RAM persistence and zero Pod churn. |
 | `make lab4` | **4. Multi-Template Shared Pool** | [`lab4-multi-template.sh`](scripts/lab4-multi-template.sh) | Runs `stateful-agent` (`tenant-alpha`) and `tool-runner` (`tenant-beta`) on one shared `WorkerPool` via `workerSelector`. |
 | `make lab5` | **5. Request Parking Under Saturation** | [`lab5-request-parking.sh`](scripts/lab5-request-parking.sh) | Saturates a 2-slot `WorkerPool` with 4 actors and shows `atenet-router` parking requests until slots free up instead of returning 503. |
 | `make lab6` | **6. Zero-Trust Egress & Credential Injection** | [`lab6-zero-trust-egress.sh`](scripts/lab6-zero-trust-egress.sh) | Proves zero secrets inside sandbox, default-deny egress, MITM `trustBundle`, Kubernetes Secret injection, and per-actor `actorJwt` minting. |
@@ -103,10 +103,10 @@ See [`docs/04-labs-step-by-step-guide.md`](docs/04-labs-step-by-step-guide.md) f
 ### Prerequisites
 
 - Google Cloud project with billing enabled and `gcloud` authenticated (`gcloud auth application-default login`)
-- Terraform `>= 1.6.0`
-- Go `>= 1.22` (note: upstream `ate-setup` uses Go toolchain auto-download matching `v1.0.1`)
-- Docker (for building workshop demo images), `kubectl`, `jq`, `curl`
-- `kubectl-ate` plugin (`v1.0.1` release binary from [agent-substrate/substrate](https://github.com/agent-substrate/substrate/releases))
+- Terraform `>= 1.10.0` (tested on `1.17.x`)
+- Go `>= 1.27.4` (matches upstream Agent Substrate `v1.0.1`)
+- Docker (with Buildx for `linux/amd64` builds), `kubectl`, `jq`, `curl`, `python3`
+- `kubectl-ate` plugin (`v1.0.1`, install with `make install-tools` or download from [agent-substrate/substrate](https://github.com/agent-substrate/substrate/releases))
 
 ### Provision, Install, and Run
 
@@ -133,6 +133,8 @@ make workerpools-apply
 # 5. Verify environment readiness and run labs
 make preflight
 make lab1
+# Or run all 8 labs sequentially end to end
+make verify-labs
 ```
 
 ### Teardown

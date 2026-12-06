@@ -5,4 +5,4 @@ resources:
   - namespaces.yaml
   - workshop-secrets.yaml
   - workshop-identities.yaml
-  - router-client.yaml
+  - router-client-sa.yaml

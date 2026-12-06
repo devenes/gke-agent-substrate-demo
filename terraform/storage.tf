@@ -20,6 +20,13 @@ resource "google_storage_bucket" "snapshots" {
     managed   = "terraform"
   }
 
+  lifecycle {
+    precondition {
+      condition     = length(local.snapshot_bucket_name) <= 63 && length(local.assets_bucket_name) <= 63
+      error_message = "Computed GCS bucket names ('${local.snapshot_bucket_name}' and '${local.assets_bucket_name}') must be 63 characters or fewer. Set a shorter snapshot_bucket_name or cluster_name."
+    }
+  }
+
   depends_on = [google_project_service.apis]
 }
 

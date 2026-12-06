@@ -1,13 +1,9 @@
-# In-cluster driver pod that authenticates to atenet-router over SPIFFE mTLS
-# using Kubernetes 1.37 PodCertificate and ClusterTrustBundle projected volumes.
+# In-cluster driver pod template that authenticates to atenet-router over SPIFFE
+# mTLS using Kubernetes 1.37 PodCertificate and ClusterTrustBundle projected
+# volumes. Rendered into manifests/substrate/rendered/router-client-deployment.yaml
+# by scripts/render-templates.sh with a digest-pinned image reference.
 # Its SPIFFE ID (spiffe://cluster.local/ns/ate-workshop-client/sa/router-client)
 # must be listed in --ingress-allowed-spiffe-ids when installing ate-system.
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: router-client
-  namespace: ate-workshop-client
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -26,11 +22,24 @@ spec:
         app: router-client
     spec:
       serviceAccountName: router-client
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: router-client
-          # Replaced by scripts/render-templates.sh or kubectl set image after build.
+          # Replaced by scripts/render-templates.sh after running make build-images.
           image: "${ROUTER_CLIENT_IMAGE}"
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           resources:
             requests:
               cpu: 100m

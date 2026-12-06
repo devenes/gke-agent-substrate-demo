@@ -3,10 +3,13 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"sync"
 	"testing"
 )
 
@@ -149,5 +152,101 @@ func TestEnvAudit(t *testing.T) {
 	}
 	if audit.Actor.Name != "agent-01" {
 		t.Fatalf("expected actor-name agent-01, got %q", audit.Actor.Name)
+	}
+}
+
+func TestEnvAuditDetectsSuspiciousVars(t *testing.T) {
+	t.Setenv("WORKSHOP_FAKE_API_KEY", "should-be-flagged")
+	srv, _, _, _ := setupTestServer(t)
+
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/env-audit", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var audit EnvAuditResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &audit); err != nil {
+		t.Fatal(err)
+	}
+	if audit.ZeroSecretsVerified {
+		t.Fatalf("expected ZeroSecretsVerified=false when suspicious env var is present")
+	}
+	if !slices.Contains(audit.SuspiciousSecretNames, "WORKSHOP_FAKE_API_KEY") {
+		t.Fatalf("expected WORKSHOP_FAKE_API_KEY in suspicious names, got %v", audit.SuspiciousSecretNames)
+	}
+}
+
+func TestEgressFetchCustomTrustBundle(t *testing.T) {
+	upstream := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"tls": "verified"})
+	}))
+	defer upstream.Close()
+
+	caDir := t.TempDir()
+	caPath := filepath.Join(caDir, "trust-bundle.pem")
+	pemBytes := pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: upstream.Certificate().Raw,
+	})
+	if err := os.WriteFile(caPath, pemBytes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SSL_CERT_DIR", caDir)
+
+	srv, _, _, _ := setupTestServer(t)
+	payload, _ := json.Marshal(EgressFetchRequest{URL: upstream.URL})
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/egress/fetch", bytes.NewReader(payload)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 using custom SSL_CERT_DIR CA, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var resp EgressFetchResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || !slices.Contains(resp.LoadedCAFiles, caPath) {
+		t.Fatalf("unexpected custom CA egress response: %+v", resp)
+	}
+}
+
+func TestStepValidationAndConcurrency(t *testing.T) {
+	srv, _, _, _ := setupTestServer(t)
+	h := srv.Handler()
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/step", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("expected 405 on GET /step, got %d", rec.Code)
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/step", bytes.NewReader([]byte("{invalid"))))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on invalid JSON, got %d", rec.Code)
+	}
+
+	const workers = 10
+	var wg sync.WaitGroup
+	wg.Add(workers)
+	for range workers {
+		go func() {
+			defer wg.Done()
+			r := httptest.NewRecorder()
+			h.ServeHTTP(r, httptest.NewRequest(http.MethodPost, "/step", bytes.NewReader([]byte(`{"note":"concurrent"}`))))
+			if r.Code != http.StatusOK {
+				t.Errorf("concurrent /step returned %d", r.Code)
+			}
+		}()
+	}
+	wg.Wait()
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/state", nil))
+	var st StateResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil {
+		t.Fatal(err)
+	}
+	if st.MemoryCount != workers || st.RootfsCount != workers || st.VolumeCount != workers {
+		t.Fatalf("expected all counters=%d after concurrent steps, got %+v", workers, st)
 	}
 }

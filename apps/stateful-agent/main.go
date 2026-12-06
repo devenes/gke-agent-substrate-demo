@@ -302,12 +302,6 @@ func (s *AgentServer) handleStep(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.mu.Lock()
-	memCount := s.memoryCount.Add(1)
-	if req.Note != "" {
-		s.memoryNotes = append(s.memoryNotes, req.Note)
-	}
-	memNotesCopy := append([]string{}, s.memoryNotes...)
-
 	rootfsCount := s.readRootfsCountLocked() + 1
 	if err := s.writeRootfsCountLocked(rootfsCount); err != nil {
 		s.mu.Unlock()
@@ -325,6 +319,12 @@ func (s *AgentServer) handleStep(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": fmt.Sprintf("write durable state: %v", err)})
 		return
 	}
+
+	memCount := s.memoryCount.Add(1)
+	if req.Note != "" {
+		s.memoryNotes = append(s.memoryNotes, req.Note)
+	}
+	memNotesCopy := append([]string{}, s.memoryNotes...)
 	s.mu.Unlock()
 
 	hostname, _ := os.Hostname()
@@ -403,6 +403,7 @@ func (s *AgentServer) handleEgressFetch(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
+	defer client.CloseIdleConnections()
 
 	outReq, err := http.NewRequestWithContext(r.Context(), method, req.URL, nil)
 	if err != nil {

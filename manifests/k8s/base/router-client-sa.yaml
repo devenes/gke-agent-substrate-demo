@@ -1,0 +1,9 @@
+# ServiceAccount for the in-cluster SPIFFE mTLS router-client driver pod.
+# Kept in manifests/k8s/base so `kubectl apply -k manifests/k8s/base` stays
+# free of unrendered image placeholders. The Deployment template in
+# router-client.yaml is rendered with a pinned digest by scripts/render-templates.sh.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: router-client
+  namespace: ate-workshop-client

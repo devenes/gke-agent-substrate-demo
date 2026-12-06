@@ -127,3 +127,23 @@ kubectl label namespace <client-namespace> ate.dev/api-access=true
 ### 2.10 Replace Default Bootstrap Owner Before Production
 
 **Rule:** `ate-setup` defaults `ATE_API_AUTHZ_BOOTSTRAP_OWNERS` to `system:serviceaccount:ate-system:ate-client` so demos work out of the box. In any shared or production cluster, override `ATE_API_AUTHZ_BOOTSTRAP_OWNERS` with explicit human admin identities (OIDC `sub` claims) and restrict RBAC on `serviceaccounts/token` in `ate-system`.
+
+## 3. Observability and Managed Prometheus Checks
+
+[`terraform/gke.tf`](../terraform/gke.tf) enables Google Cloud Managed Service for Prometheus (`managed_prometheus { enabled = true }`). Combine CLI live views with Cloud Monitoring metrics when diagnosing capacity or latency spikes:
+
+```bash
+# Live per-worker CPU and memory consumption across pools
+kubectl ate top workers
+
+# Inspect active parked requests and resume latency logs in atenet-router
+kubectl -n ate-system logs deployment/atenet-router -c ext-proc --tail=100
+
+# Verify k8s-credential-provider live namespace policy grants and Secret cache
+kubectl -n ate-system port-forward deployment/k8s-credential-provider 4040:4040
+curl -s 'http://127.0.0.1:4040/statusz?format=json' | jq .
+
+# Check PodCertificate and ClusterTrustBundle issuance health
+kubectl get clustertrustbundles
+kubectl get podcertificaterequests -A
+```

@@ -113,7 +113,7 @@ Use `MEMORY` when sub-second warm resume and live process state matter (interact
 
 ## Lab 3: High-Density Multiplexing and Oversubscription
 
-**Goal:** Multiplex 12 stateful actors across just 2 warm worker Pods without creating or deleting a single Kubernetes Pod.
+**Goal:** Multiplex 12 stateful actors across just 2 warm worker Pods (6 active slots total) in two waves without creating or deleting a single Kubernetes Pod, then prove Wave 1 actors retain their RAM state when re-awakened.
 
 **Quick run:** `make lab3` (script: [`scripts/lab3-density-multiplex.sh`](../scripts/lab3-density-multiplex.sh))
 
@@ -125,28 +125,34 @@ Use `MEMORY` when sub-second warm resume and live process state matter (interact
      kubectl ate create actor "lab3-agent-${i}" -a tenant-alpha --template stateful-agent-memory
    done
    ```
-   Check `kubectl -n ate-workshop-pools get pods`: still only **2** worker Pods exist.
-2. Run the in-cluster mTLS `router-client` pod to wake and invoke all 12 actors sequentially through `atenet-router.ate-system.svc:443`:
+   Check `kubectl -n ate-workshop-pools get pods`: still only **2** worker Pods exist, and all 12 actors start `SUSPENDED` consuming zero CPU.
+2. **Wave 1 (actors `01` to `06`):** Run the in-cluster mTLS `router-client` pod to wake and invoke the first 6 actors across the 2 warm worker Pods, then suspend them to free capacity:
    ```bash
    CLIENT_POD=$(kubectl -n ate-workshop-client get pods -l app=router-client -o jsonpath='{.items[0].metadata.name}')
    kubectl -n ate-workshop-client exec "${CLIENT_POD}" -- \
-     router-client --mode=multiplex --atespace=tenant-alpha --prefix=lab3-agent --count=12 --path=/step
-   ```
-3. Inspect how actors packed onto the two workers and their allocated CPU/RAM:
-   ```bash
+     router-client --mode=multiplex --atespace=tenant-alpha \
+       --actors="lab3-agent-01,lab3-agent-02,lab3-agent-03,lab3-agent-04,lab3-agent-05,lab3-agent-06" \
+       --path=/step --body='{"note":"lab3-wave-1"}'
    kubectl ate get workers -l workload=workshop-gvisor
-   kubectl ate top workers
-   ```
-4. Suspend half of the actors to free capacity back to the warm pool:
-   ```bash
    for i in $(seq -w 1 6); do
-     kubectl ate suspend actor "lab3-agent-${i}" -a tenant-alpha
+     kubectl ate suspend actor "lab3-agent-${i}" -a tenant-alpha --mode=sync
    done
    ```
+3. **Wave 2 (actors `07` to `12`):** Wake the next 6 actors onto the exact same 2 worker Pods, inspect utilization with `kubectl ate top workers`, and suspend them:
+   ```bash
+   kubectl -n ate-workshop-client exec "${CLIENT_POD}" -- \
+     router-client --mode=multiplex --atespace=tenant-alpha \
+       --actors="lab3-agent-07,lab3-agent-08,lab3-agent-09,lab3-agent-10,lab3-agent-11,lab3-agent-12" \
+       --path=/step --body='{"note":"lab3-wave-2"}'
+   for i in $(seq -w 7 12); do
+     kubectl ate suspend actor "lab3-agent-${i}" -a tenant-alpha --mode=sync
+   done
+   ```
+4. **Wave 3 (re-wake verification):** Re-invoke actors `01` to `06` and verify every actor returns `memory_count: 2` while the Kubernetes Pod count in `ate-workshop-pools` stayed fixed at 2.
 
 ### Teaching Point
 
-In standard Kubernetes, 12 stateful agents mean 12 Pods, 12 scheduling cycles, and 12 PVCs. On Agent Substrate, Kubernetes sees 2 steady Pods while `ate-api-server` schedules dozens or hundreds of actors on top of them.
+In standard Kubernetes, 12 stateful agents mean 12 Pods, 12 scheduling cycles, and 12 PVCs. On Agent Substrate, Kubernetes sees 2 steady Pods while `ate-api-server` multiplexes dozens or hundreds of actors across them through fast suspend and restore cycles.
 
 ---
 
@@ -241,7 +247,8 @@ sequenceDiagram
 5. **Per-actor JWT injection:**
    - Replace the policy with [`manifests/substrate/policies/egress-actor-jwt.yaml`](../manifests/substrate/policies/egress-actor-jwt.yaml).
    - Repeat the same request with `Authorization: placeholder`.
-   - Decode the echoed JWT payload (`cut -d. -f2 | base64 -d | jq .`) and inspect `sub: "actor/tenant-alpha/lab6-egress-agent"` and `aud: ["https://httpbin.org"]`.
+   - The script decodes the echoed JWT payload automatically and verifies `sub: "actor/tenant-alpha/lab6-egress-agent"` and `aud: ["https://httpbin.org"]`.
+   - Tip: If `httpbin.org` is slow or unreachable during a live workshop, override the target host with `EGRESS_TEST_HOST=postman-echo.com EGRESS_TEST_URL=https://postman-echo.com/headers make lab6` (or point to your own HTTPS header-echo endpoint).
 
 ---
 
@@ -297,7 +304,13 @@ sequenceDiagram
 
 ## Cleanup Between Sessions
 
-Remove all lab actors, tags, policies, and `WorkerPool`s while keeping the GKE cluster and Agent Substrate control plane ready:
+Run all 8 labs sequentially to validate a fresh cluster end to end:
+
+```bash
+make verify-labs
+```
+
+Remove all lab actors, tags, policies, templates, and `WorkerPool`s while keeping the GKE cluster and Agent Substrate control plane ready:
 
 ```bash
 make labs-clean

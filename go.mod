@@ -1,3 +1,3 @@
 module github.com/devenes/gke-agent-substrate-demo
 
-go 1.22
+go 1.27.4

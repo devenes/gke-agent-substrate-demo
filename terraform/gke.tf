@@ -19,15 +19,25 @@ resource "google_container_cluster" "workshop" {
   project  = var.project_id
   location = var.zone
 
-  min_master_version       = var.gke_version
-  remove_default_node_pool = true
-  initial_node_count       = 1
-  deletion_protection      = false
+  min_master_version = var.gke_version
+  # GKE 1.36.4+ supports zero initial default nodes natively, avoiding a
+  # throwaway default node pool and keeping cluster creation fast.
+  initial_node_count  = 0
+  deletion_protection = false
 
   network           = google_compute_network.vpc.id
   subnetwork        = google_compute_subnetwork.subnet.id
   networking_mode   = "VPC_NATIVE"
   datapath_provider = "ADVANCED_DATAPATH"
+
+  dynamic "private_cluster_config" {
+    for_each = var.enable_private_nodes ? [1] : []
+    content {
+      enable_private_nodes    = true
+      enable_private_endpoint = false
+      master_ipv4_cidr_block  = var.master_ipv4_cidr_block
+    }
+  }
 
   release_channel {
     channel = var.release_channel
@@ -91,6 +101,17 @@ resource "google_container_node_pool" "system_infra" {
     auto_upgrade = true
   }
 
+  dynamic "network_config" {
+    for_each = var.enable_private_nodes ? [1] : []
+    content {
+      enable_private_nodes = true
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [version]
+  }
+
   node_config {
     machine_type    = var.system_machine_type
     disk_size_gb    = 50
@@ -133,6 +154,17 @@ resource "google_container_node_pool" "postgres" {
   management {
     auto_repair  = true
     auto_upgrade = true
+  }
+
+  dynamic "network_config" {
+    for_each = var.enable_private_nodes ? [1] : []
+    content {
+      enable_private_nodes = true
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [version]
   }
 
   node_config {
@@ -182,6 +214,13 @@ resource "google_container_node_pool" "workers_gvisor" {
     auto_upgrade = false
   }
 
+  dynamic "network_config" {
+    for_each = var.enable_private_nodes ? [1] : []
+    content {
+      enable_private_nodes = true
+    }
+  }
+
   node_config {
     machine_type    = var.gvisor_worker_machine_type
     disk_size_gb    = var.worker_disk_size_gb
@@ -226,6 +265,13 @@ resource "google_container_node_pool" "workers_microvm" {
   management {
     auto_repair  = true
     auto_upgrade = false
+  }
+
+  dynamic "network_config" {
+    for_each = var.enable_private_nodes ? [1] : []
+    content {
+      enable_private_nodes = true
+    }
   }
 
   node_config {

@@ -78,6 +78,11 @@ variable "gvisor_worker_machine_type" {
   description = "Machine type for the gVisor worker node pool. Do not use E2 because mixed CPU architectures break gVisor snapshots."
   type        = string
   default     = "c3-standard-4"
+
+  validation {
+    condition     = !startswith(lower(var.gvisor_worker_machine_type), "e2-")
+    error_message = "gvisor_worker_machine_type must use a uniform x86 machine family (for example c3-standard-4 or n2-standard-4), never E2."
+  }
 }
 
 variable "gvisor_worker_node_count" {
@@ -96,6 +101,11 @@ variable "microvm_worker_machine_type" {
   description = "x86 machine type supporting nested virtualization for microVM workers (for example c3-standard-4, n2-standard-4, or c4-standard-4)."
   type        = string
   default     = "c3-standard-4"
+
+  validation {
+    condition     = !startswith(lower(var.microvm_worker_machine_type), "e2-")
+    error_message = "microvm_worker_machine_type must support nested virtualization (for example c3-standard-4, n2-standard-4, or c4-standard-4), never E2."
+  }
 }
 
 variable "microvm_worker_node_count" {
@@ -132,6 +142,18 @@ variable "services_subnet_cidr" {
   description = "Secondary CIDR range for GKE services."
   type        = string
   default     = "10.30.0.0/20"
+}
+
+variable "enable_private_nodes" {
+  description = "Provision GKE nodes with internal IP addresses only and route outbound internet egress through Cloud NAT. Control plane endpoint remains reachable from developer workstations."
+  type        = bool
+  default     = true
+}
+
+variable "master_ipv4_cidr_block" {
+  description = "Private /28 CIDR block reserved for the GKE control plane when enable_private_nodes is true."
+  type        = string
+  default     = "172.16.0.0/28"
 }
 
 variable "force_destroy_buckets" {

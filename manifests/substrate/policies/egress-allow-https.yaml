@@ -1,0 +1,10 @@
+# Lab 6 (Step 2): Hostname allowlist only, no credential injection.
+# Applied with:
+#   kubectl ate create egress-policy <actor> -a tenant-alpha -f manifests/substrate/policies/egress-allow-https.yaml
+rules:
+  - https:
+      hostnames:
+        - httpbin.org
+      ports:
+        numbers:
+          - 443

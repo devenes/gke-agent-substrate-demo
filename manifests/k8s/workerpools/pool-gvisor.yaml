@@ -1,0 +1,28 @@
+# Primary gVisor WorkerPool used in Labs 1, 2, 3, 6, and 7.
+# WorkerPool is a Kubernetes CRD (ate.dev/v1) reconciled into a Deployment by
+# atecontroller. ActorTemplates match metadata.labels via workerSelector.
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: workshop-gvisor
+  namespace: ate-workshop-pools
+  labels:
+    workload: workshop-gvisor
+    sandbox-class: gvisor
+spec:
+  replicas: 2
+  workerImage: ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+  template:
+    nodeSelector:
+      ate.dev/pool-role: worker-gvisor
+    # Worker limits advertise the scheduling capacity envelope shared across
+    # actors placed on this pod. Requests keep pods packable on C3 worker nodes.
+    resources:
+      requests:
+        cpu: 500m
+        memory: 2Gi
+      limits:
+        cpu: "2"
+        memory: 2Gi

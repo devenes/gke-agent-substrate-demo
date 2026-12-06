@@ -1,0 +1,20 @@
+project_id = "your-gcp-project-id"
+region     = "us-central1"
+zone       = "us-central1-a"
+
+cluster_name    = "gke-agent-substrate-demo"
+gke_version     = "1.37"
+release_channel = "RAPID"
+
+# Worker machine families must have uniform CPU architecture (avoid E2).
+# C3 supports both gVisor and nested virtualization (/dev/kvm) for microVM.
+gvisor_worker_machine_type  = "c3-standard-4"
+gvisor_worker_node_count    = 2
+enable_microvm_pool         = true
+microvm_worker_machine_type = "c3-standard-4"
+microvm_worker_node_count   = 1
+worker_disk_type            = "hyperdisk-balanced"
+worker_disk_size_gb         = 100
+
+# Set true only in disposable workshop environments to simplify teardown.
+force_destroy_buckets = false

@@ -1,0 +1,9 @@
+# Lab 7: OpenFGA AccessPolicy for tenant-beta atespace.
+# Grants editor access only to tenant-beta-editor, keeping tenant-alpha
+# identities out of tenant-beta.
+metadata:
+  name: default
+bindings:
+  - role: editor
+    members:
+      - user:system:serviceaccount:ate-workshop-identities:tenant-beta-editor

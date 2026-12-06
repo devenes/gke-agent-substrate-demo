@@ -1,0 +1,19 @@
+# Dedicated ServiceAccounts used in Lab 7 to test OpenFGA AccessPolicy roles
+# across separate tenant atespaces (tenant-alpha and tenant-beta).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tenant-alpha-editor
+  namespace: ate-workshop-identities
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tenant-alpha-viewer
+  namespace: ate-workshop-identities
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tenant-beta-editor
+  namespace: ate-workshop-identities

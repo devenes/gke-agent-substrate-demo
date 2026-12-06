@@ -1,0 +1,12 @@
+# Lab 7: OpenFGA AccessPolicy for tenant-alpha atespace.
+# Applied with:
+#   kubectl ate create access-policy -a tenant-alpha -f manifests/substrate/policies/access-policy-tenant-alpha.yaml
+metadata:
+  name: default
+bindings:
+  - role: editor
+    members:
+      - user:system:serviceaccount:ate-workshop-identities:tenant-alpha-editor
+  - role: viewer
+    members:
+      - user:system:serviceaccount:ate-workshop-identities:tenant-alpha-viewer

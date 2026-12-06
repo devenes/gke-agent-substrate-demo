@@ -1,0 +1,47 @@
+# ActorTemplate for Lab 4 (tenant-alpha on shared WorkerPool).
+# Shares workshop-shared WorkerPool with tenant-beta/tool-runner-shared.
+metadata:
+  atespace: tenant-alpha
+  name: stateful-agent-shared
+workerSelector:
+  matchLabels:
+    workload: workshop-shared
+containers:
+  - name: agent
+    image: "${STATEFUL_AGENT_IMAGE_DIGEST}"
+    command:
+      - /usr/local/bin/stateful-agent
+      - --port=80
+    env:
+      - name: AGENT_ROLE
+        value: shared-alpha
+    wakeupProbe:
+      httpGet:
+        path: /readyz
+        port: 80
+      timeoutSeconds: 30
+    volumeMounts:
+      - name: workspace
+        mountPath: /data/workspace
+      - name: system-info
+        mountPath: /run/ate
+volumes:
+  - name: workspace
+    durableDir: {}
+  - name: system-info
+    systemInfo:
+      dataSources:
+        - actorMetadata:
+            items:
+              - field: ACTOR_METADATA_FIELD_NAME
+                path: actor-name
+              - field: ACTOR_METADATA_FIELD_ATESPACE
+                path: atespace
+              - field: ACTOR_METADATA_FIELD_UID
+                path: actor-uid
+resources:
+  limits:
+    cpuMillicores: 500
+    memoryBytes: 536870912
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

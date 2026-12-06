@@ -1,0 +1,49 @@
+# ActorTemplate for Lab 5 (Request Parking).
+# Uses 1000m CPU so each actor occupies one full worker in workshop-parking
+# (2 workers x 1 CPU limit). More than 2 concurrent actors saturate the pool
+# and activate atenet-router request parking.
+metadata:
+  atespace: tenant-alpha
+  name: stateful-agent-parking
+workerSelector:
+  matchLabels:
+    workload: workshop-parking
+containers:
+  - name: agent
+    image: "${STATEFUL_AGENT_IMAGE_DIGEST}"
+    command:
+      - /usr/local/bin/stateful-agent
+      - --port=80
+    env:
+      - name: AGENT_ROLE
+        value: parking-demo
+    wakeupProbe:
+      httpGet:
+        path: /readyz
+        port: 80
+      timeoutSeconds: 30
+    volumeMounts:
+      - name: workspace
+        mountPath: /data/workspace
+      - name: system-info
+        mountPath: /run/ate
+volumes:
+  - name: workspace
+    durableDir: {}
+  - name: system-info
+    systemInfo:
+      dataSources:
+        - actorMetadata:
+            items:
+              - field: ACTOR_METADATA_FIELD_NAME
+                path: actor-name
+              - field: ACTOR_METADATA_FIELD_ATESPACE
+                path: atespace
+              - field: ACTOR_METADATA_FIELD_UID
+                path: actor-uid
+resources:
+  limits:
+    cpuMillicores: 1000
+    memoryBytes: 536870912
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

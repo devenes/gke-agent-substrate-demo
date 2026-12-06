@@ -1,0 +1,19 @@
+# Lab 6 (Step 4): Out-of-band per-actor signed JWT injection.
+# atenet-egress asks ate-api-server to mint a short-lived JWT carrying
+# sub="actor/<atespace>/<actor-name>" and replaces the placeholder header.
+# Relying parties verify the JWT against ate-idp-server JWKS.
+rules:
+  - https:
+      hostnames:
+        - httpbin.org
+      ports:
+        numbers:
+          - 443
+      effects:
+        replaceHeaders:
+          - header: Authorization
+            prefix: "Bearer "
+            actorJwt:
+              audiences:
+                - https://httpbin.org
+              expirationSeconds: 900

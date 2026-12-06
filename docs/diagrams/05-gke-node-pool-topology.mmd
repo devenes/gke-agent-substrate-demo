@@ -1,0 +1,31 @@
+flowchart TB
+    subgraph GCP["GCP Project (Custom VPC + Cloud NAT + Artifact Registry)"]
+        GCS1["GCS Snapshot Bucket\n(ate-api-server + ate-snapshot-transfer GSA only)\natelet has ZERO roles here"]
+        GCS2["GCS Sandbox Assets Bucket\n(atelet objectViewer read-only)"]
+        AR["Artifact Registry\n(stateful-agent, tool-runner, router-client)"]
+
+        subgraph GKE["GKE Standard 1.37+ (Dataplane V2 + Workload Identity + PodCertificate APIs)"]
+            subgraph PoolSys["Node Pool: ate-system-infra (1x e2-standard-4)"]
+                SysDesc["Label & Taint: ate.dev/workloadType=ate-system-infra:NoSchedule\nRuns: ate-api-server, atecontroller, atenet-router,\natenet-egress, k8s-credential-provider, ate-idp-server"]
+            end
+
+            subgraph PoolPG["Node Pool: ate-postgres (1x e2-standard-4)"]
+                PGDesc["Label & Taint: ate.dev/workloadType=ate-postgres:NoSchedule\nRuns: PostgreSQL state store (requests 2 vCPUs)"]
+            end
+
+            subgraph PoolGVisor["Node Pool: ate-workers-gvisor (2x c3-standard-4)"]
+                GVDesc["Label: ate.dev/pool-role=worker-gvisor\nUniform x86 CPU (no E2), no GKE Sandbox,\nauto_upgrade=false, no Spot, high-density sysctls\nRuns: atelet + ateworker-gvisor pools"]
+            end
+
+            subgraph PoolMicroVM["Node Pool: ate-workers-microvm (1x c3-standard-4)"]
+                MVDesc["Label: ate.dev/pool-role=worker-microvm\nTaint: ate.dev/sandboxClass=microvm:NoSchedule\nNested virtualization (/dev/kvm -> ate.dev/kvm),\nauto_upgrade=false, no Spot, high-density sysctls\nRuns: atelet + ateworker-microvm pool"]
+            end
+        end
+    end
+
+    PoolSys --> PoolPG
+    PoolSys --> GCS1
+    PoolGVisor --> GCS2
+    PoolMicroVM --> GCS2
+    PoolGVisor --> AR
+    PoolMicroVM --> AR

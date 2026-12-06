@@ -1,0 +1,83 @@
+name: CI Static Analysis, Tests, and Manifest Validation
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+    branches:
+      - master
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform Format and Validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.x"
+          terraform_wrapper: false
+
+      - name: Terraform Format Check
+        run: terraform -chdir=terraform fmt -check -diff
+
+      - name: Terraform Init (Backend Disabled)
+        run: terraform -chdir=terraform init -backend=false
+
+      - name: Terraform Validate
+        run: terraform -chdir=terraform validate
+
+  go-apps:
+    name: Go Unit Tests and Vet
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Run Go tests with race detector
+        run: go test -v -race ./...
+
+      - name: Run go vet
+        run: go vet ./...
+
+  manifests-and-scripts:
+    name: YAML Lint, ShellCheck, Makefile, and Docs Style
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install yamllint
+        run: pip install --quiet yamllint
+
+      - name: Run yamllint on manifests and workflow
+        run: yamllint -c .yamllint.yaml manifests/ .github/workflows/ci.yml .yamllint.yaml
+
+      - name: Check Bash syntax
+        run: bash -n scripts/*.sh
+
+      - name: Run ShellCheck on scripts
+        run: shellcheck --severity=warning -x scripts/*.sh
+
+      - name: Check documentation style (no em dashes or banned phrases)
+        run: python3 scripts/check-docs-style.py
+
+      - name: Verify Makefile targets dry-run
+        run: |
+          make help
+          make -n infra-plan preflight lab1 lab2 lab3 lab4 lab5 lab6 lab7 lab8 labs-clean > /dev/null

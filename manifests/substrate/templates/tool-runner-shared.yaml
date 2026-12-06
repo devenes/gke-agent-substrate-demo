@@ -1,0 +1,44 @@
+# ActorTemplate for Lab 4 (tenant-beta running a different binary on the same
+# shared WorkerPool as tenant-alpha/stateful-agent-shared).
+metadata:
+  atespace: tenant-beta
+  name: tool-runner-shared
+workerSelector:
+  matchLabels:
+    workload: workshop-shared
+containers:
+  - name: tools
+    image: "${TOOL_RUNNER_IMAGE_DIGEST}"
+    command:
+      - /usr/local/bin/tool-runner
+      - --port=80
+    wakeupProbe:
+      httpGet:
+        path: /readyz
+        port: 80
+      timeoutSeconds: 30
+    volumeMounts:
+      - name: tools-data
+        mountPath: /data/tools
+      - name: system-info
+        mountPath: /run/ate
+volumes:
+  - name: tools-data
+    durableDir: {}
+  - name: system-info
+    systemInfo:
+      dataSources:
+        - actorMetadata:
+            items:
+              - field: ACTOR_METADATA_FIELD_NAME
+                path: actor-name
+              - field: ACTOR_METADATA_FIELD_ATESPACE
+                path: atespace
+              - field: ACTOR_METADATA_FIELD_UID
+                path: actor-uid
+resources:
+  limits:
+    cpuMillicores: 500
+    memoryBytes: 536870912
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

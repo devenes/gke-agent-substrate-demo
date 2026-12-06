@@ -1,0 +1,10 @@
+# Optional remote Terraform state backend in Google Cloud Storage.
+# Copy to terraform/backend.tf and replace the bucket name before running
+# `make infra-init` when collaborating across multiple operators.
+#
+# terraform {
+#   backend "gcs" {
+#     bucket = "your-terraform-state-bucket"
+#     prefix = "gke-agent-substrate-demo/state"
+#   }
+# }

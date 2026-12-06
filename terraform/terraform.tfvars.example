@@ -16,5 +16,9 @@ microvm_worker_node_count   = 1
 worker_disk_type            = "hyperdisk-balanced"
 worker_disk_size_gb         = 100
 
+# Keep GKE nodes private (egress through Cloud NAT) while leaving the
+# control plane endpoint reachable for workstation kubectl access.
+enable_private_nodes = true
+
 # Set true only in disposable workshop environments to simplify teardown.
 force_destroy_buckets = false

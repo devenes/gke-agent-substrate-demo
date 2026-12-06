@@ -3,9 +3,9 @@ set -euo pipefail
 
 # Lab 5: Request Parking Under WorkerPool Saturation.
 # workshop-parking has 2 workers sized to 1 actor each.
-# Step 1 occupies both slots with parking-01 and parking-02.
-# Step 2 fires concurrent requests to parking-03 and parking-04 (which park in
-# atenet-router), then suspends parking-01 and parking-02 after 2 seconds so
+# Step 1 occupies both slots with lab5-park-01 and lab5-park-02.
+# Step 2 fires concurrent requests to lab5-park-03 and lab5-park-04 (which park in
+# atenet-router), then suspends lab5-park-01 and lab5-park-02 after 2 seconds so
 # the parked requests succeed with HTTP 200 instead of failing with 503.
 
 # shellcheck source=scripts/lab-common.sh
@@ -17,6 +17,7 @@ ensure_rendered_templates
 
 echo "=== Lab 5: Request Parking Under Pool Saturation ==="
 kubectl apply -f manifests/k8s/workerpools/pool-parking.yaml
+wait_for_workerpool "workshop-parking" 2
 ensure_atespace "${ATESPACE}"
 ensure_template "${ATESPACE}" "stateful-agent-parking" "manifests/substrate/rendered/stateful-agent-parking.yaml"
 
@@ -24,7 +25,7 @@ for i in 01 02 03 04; do
   recreate_actor "${ATESPACE}" "lab5-park-${i}" "stateful-agent-parking"
 done
 
-client_pod="$(kubectl -n ate-workshop-client get pods -l app=router-client -o jsonpath='{.items[0].metadata.name}')"
+client_pod="$(get_router_client_pod)"
 
 echo "[Step 1] Filling both slots in workshop-parking (lab5-park-01 and lab5-park-02):"
 kubectl -n ate-workshop-client exec "${client_pod}" -- \
@@ -49,14 +50,26 @@ echo "         After 2 seconds, lab5-park-01 and lab5-park-02 suspend to free wo
 ) &
 SUSPEND_BG_PID=$!
 
-kubectl -n ate-workshop-client exec "${client_pod}" -- \
+parking_json="$(kubectl -n ate-workshop-client exec "${client_pod}" -- \
   router-client \
     --mode=parking \
     --concurrency=2 \
     --atespace="${ATESPACE}" \
     --actors="lab5-park-03,lab5-park-04" \
     --path=/step \
-    --body='{"note":"parked-and-served"}'
+    --body='{"note":"parked-and-served"}' \
+    --json)"
 
 wait "${SUSPEND_BG_PID}"
-echo "[PASS] Lab 5 verified: parked requests waited for freed workers and returned HTTP 200."
+
+echo "${parking_json}" | jq '{mode, total, succeeded, failed, status_codes, p50_ms, p95_ms, max_ms}'
+assert_eq "Parked burst succeeded count" "$(echo "${parking_json}" | jq -r '.succeeded')" "2"
+assert_eq "Parked burst failed count" "$(echo "${parking_json}" | jq -r '.failed')" "0"
+
+max_ms="$(echo "${parking_json}" | jq -r '.max_ms')"
+if [ "${max_ms}" -lt 1500 ]; then
+  echo "[FAIL] Expected parked request latency >= 1500ms (proving parking waited for slot release), got ${max_ms}ms." >&2
+  exit 1
+fi
+
+echo "[PASS] Lab 5 verified: parked requests waited ${max_ms}ms for freed workers and returned HTTP 200."

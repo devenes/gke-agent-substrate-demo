@@ -8,7 +8,7 @@ This repository keeps cloud infrastructure and Kubernetes workloads in two compl
 
 | Layer | Directory / Tooling | Provider / Mechanism | What It Owns |
 | :--- | :--- | :--- | :--- |
-| **Layer 1: Cloud Infrastructure** | [`terraform/`](../terraform/) | `hashicorp/google` and `hashicorp/google-beta` (`~> 6.0`) only. Zero `kubernetes` or `helm` providers. | Required GCP APIs, custom VPC, secondary Pod/Service ranges, Cloud NAT, GCS snapshot bucket, GCS sandbox assets bucket, Artifact Registry repo, least-privilege IAM + Workload Identity Federation, GKE Standard 1.37+ cluster, and 4 specialized node pools. |
+| **Layer 1: Cloud Infrastructure** | [`terraform/`](../terraform/) | `hashicorp/google` and `hashicorp/google-beta` (`~> 8.0`) only. Zero `kubernetes` or `helm` providers. | Required GCP APIs, custom VPC, secondary Pod/Service ranges, Cloud NAT, private GKE Standard 1.37+ nodes, GCS snapshot bucket, GCS sandbox assets bucket, Artifact Registry repo, least-privilege IAM + Workload Identity Federation, and 4 specialized node pools. |
 | **Layer 2: Substrate & Workshop Workloads** | [`scripts/`](../scripts/), [`manifests/`](../manifests/), [`Makefile`](../Makefile) | `ate-setup` (v1.0.1 pre-built images), `kubectl`, Kustomize, and `kubectl ate` | Agent Substrate control plane (`ate-system`), `SandboxConfig`s, `WorkerPool` CRDs, workshop Secrets and client pods, `Atespace`s, `ActorTemplate`s, `Actor`s, `EgressPolicy`s, and `AccessPolicy`s. |
 
 Why separate them? Mixing Kubernetes providers into Terraform creates brittle state dependencies when upgrading clusters or running `terraform destroy`. Instead, `terraform -chdir=terraform output -raw substrate_env_exports` exports exact values for [`scripts/install-substrate.sh`](../scripts/install-substrate.sh).
@@ -57,10 +57,10 @@ Agent Substrate v1.0.1 has strict GKE requirements. Violating any of them causes
    Agent Substrate requires Kubernetes `PodCertificateRequest` and `ClusterTrustBundle` APIs (`certificates.k8s.io/v1` and `v1beta1`). Both the cluster control plane and every node pool (`kubelet`) must run 1.37 or newer.
 2. **Release channel must not be `EXTENDED`:**
    Terraform enables `certificates.k8s.io/v1beta1/podcertificaterequests` and `clustertrustbundles` via `enable_k8s_beta_apis`. GKE rejects beta APIs on the `EXTENDED` channel, so [`terraform/variables.tf`](../terraform/variables.tf) enforces `RAPID`, `REGULAR`, or `STABLE`.
-3. **Dataplane V2 (`ADVANCED_DATAPATH`):**
-   Required to enforce the `ate-system` and `k8s-credential-provider` Kubernetes `NetworkPolicy` boundaries.
+3. **Dataplane V2 (`ADVANCED_DATAPATH`) and private nodes (`enable_private_nodes = true`):**
+   Dataplane V2 enforces the `ate-system` and `k8s-credential-provider` Kubernetes `NetworkPolicy` boundaries. Nodes launch with internal IPs only (`initial_node_count = 0` avoids creating a throwaway default node pool on GKE 1.36.4+), routing outbound egress through Cloud NAT while leaving the control plane endpoint reachable for workstation `kubectl` access.
 4. **Never use E2 machines for worker pools:**
-   Compute Engine E2 VMs run on mixed underlying CPU architectures across nodes. Because gVisor memory checkpoints depend on consistent CPU feature sets, E2 nodes break snapshot portability. Our worker pools use `c3-standard-4` (uniform Intel Sapphire Rapids x86).
+   Compute Engine E2 VMs run on mixed underlying CPU architectures across nodes. Because gVisor memory checkpoints depend on consistent CPU feature sets, E2 nodes break snapshot portability. [`terraform/variables.tf`](../terraform/variables.tf) rejects `e2-*` worker machine types at plan time, and both worker pools default to `c3-standard-4` (uniform Intel Sapphire Rapids x86).
 5. **Do not enable GKE Sandbox (`sandbox_config { sandbox_type = "gvisor" }`) on worker pools:**
    Agent Substrate installs and controls its own `runsc` runtime inside `ateworker-gvisor` Pods. Enabling GKE Sandbox on those nodes blocks Agent Substrate workers from starting.
 6. **Disable `auto_upgrade` and avoid Spot VMs on worker pools:**
@@ -126,6 +126,21 @@ Assume a team supports 500 interactive coding agent sessions, where each session
 
 - **1 Pod per Agent (Standard Kubernetes):** Needs $500 \times 512\text{Mi} = 256\text{ GiB}$ RAM and $250\text{ vCPU}$ allocated continuously (~18 nodes of `c3-standard-16`).
 - **Agent Substrate (Oversubscribed Warm Pool):** Sizes a warm `WorkerPool` for peak concurrency (`40` active slots = `20 vCPU`, `25 GiB` RAM with headroom, about 2 nodes of `c3-standard-16`), while the other 460 idle actors sit suspended in GCS at standard object storage cost (about \$0.02 per GiB-month). That represents roughly a **9x to 10x reduction in compute footprint**.
+
+## 7. Estimated Workshop GCP Cost and State Management
+
+The default 5-node workshop topology in `us-central1` runs on-demand VMs plus GKE Standard cluster management, Cloud NAT, and boot disks:
+
+| Component | Default Sizing | Approx. On-Demand Rate (`us-central1`) |
+| :--- | :--- | :--- |
+| GKE Standard zonal cluster | 1 cluster | ~\$0.10 / hour (first zonal cluster covered by free tier per billing account) |
+| `ate-system-infra` + `ate-postgres` | 2x `e2-standard-4` | ~\$0.27 / hour combined |
+| `ate-workers-gvisor` | 2x `c3-standard-4` | ~\$0.42 / hour combined |
+| `ate-workers-microvm` (Lab 8) | 1x `c3-standard-4` | ~\$0.21 / hour (set `enable_microvm_pool = false` to skip) |
+| Cloud NAT + Hyperdisk/PD + GCS | 400 GiB disks + small snapshots | ~\$0.08 / hour |
+| **Total (all 8 labs enabled)** | **5 nodes** | **~\$1.00 - \$1.10 / hour** |
+
+Always run `make labs-clean && make substrate-uninstall && make infra-down` after finishing a workshop session so compute charges stop immediately. For shared team environments, copy [`terraform/backend.tf.example`](../terraform/backend.tf.example) to `terraform/backend.tf` to store Terraform state in a versioned GCS bucket.
 
 ## Next Step
 

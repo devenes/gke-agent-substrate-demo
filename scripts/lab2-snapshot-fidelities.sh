@@ -60,6 +60,7 @@ run_fidelity_case() {
 
 echo "=== Lab 2: Snapshot Fidelity Modes (MEMORY vs ROOTFS vs VOLUMES) ==="
 kubectl apply -f manifests/k8s/workerpools/pool-gvisor.yaml
+wait_for_workerpool "workshop-gvisor" 1
 ensure_atespace "${ATESPACE}"
 
 run_fidelity_case "MEMORY" "stateful-agent-memory" "lab2-memory" 18082 3 3 3

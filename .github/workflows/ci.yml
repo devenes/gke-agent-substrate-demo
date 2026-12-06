@@ -20,12 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
-          terraform_version: "1.9.x"
+          terraform_version: "1.17.x"
           terraform_wrapper: false
 
       - name: Terraform Format Check
@@ -42,31 +42,69 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.22"
+          go-version-file: "go.mod"
 
-      - name: Run Go tests with race detector
-        run: go test -v -race ./...
+      - name: Run Go tests with race detector and coverage
+        run: go test -v -race -cover ./...
 
       - name: Run go vet
         run: go vet ./...
 
+  docker-builds:
+    name: Container Image Build Checks
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app:
+          - stateful-agent
+          - tool-runner
+          - router-client
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build ${{ matrix.app }} image
+        run: docker build --file apps/${{ matrix.app }}/Dockerfile --tag workshop-${{ matrix.app }}:ci .
+
   manifests-and-scripts:
-    name: YAML Lint, ShellCheck, Makefile, and Docs Style
+    name: YAML Lint, Kustomize, Template Render, ShellCheck, and Docs Style
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install yamllint
         run: pip install --quiet yamllint
 
       - name: Run yamllint on manifests and workflow
         run: yamllint -c .yamllint.yaml manifests/ .github/workflows/ci.yml .yamllint.yaml
+
+      - name: Verify Kustomize base builds without placeholders
+        run: |
+          rendered="$(kubectl kustomize manifests/k8s/base)"
+          echo "${rendered}" | grep -q "name: router-client"
+          if echo "${rendered}" | grep -q '\${'; then
+            echo "ERROR: unrendered placeholder found in manifests/k8s/base" >&2
+            exit 1
+          fi
+
+      - name: Dry-run template rendering and lint rendered outputs
+        env:
+          STATEFUL_AGENT_IMAGE_DIGEST: demo-reg/ate/stateful-agent@sha256:0000000000000000000000000000000000000000000000000000000000000001
+          TOOL_RUNNER_IMAGE_DIGEST: demo-reg/ate/tool-runner@sha256:0000000000000000000000000000000000000000000000000000000000000002
+          ROUTER_CLIENT_IMAGE: demo-reg/ate/router-client@sha256:0000000000000000000000000000000000000000000000000000000000000003
+        run: |
+          ./scripts/render-templates.sh
+          if grep -rn '\${' manifests/substrate/rendered/; then
+            echo "ERROR: unrendered variable remained in manifests/substrate/rendered/" >&2
+            exit 1
+          fi
+          yamllint -c .yamllint.yaml manifests/substrate/rendered/
 
       - name: Check Bash syntax
         run: bash -n scripts/*.sh
@@ -80,4 +118,4 @@ jobs:
       - name: Verify Makefile targets dry-run
         run: |
           make help
-          make -n infra-plan preflight lab1 lab2 lab3 lab4 lab5 lab6 lab7 lab8 labs-clean > /dev/null
+          make -n install-tools infra-plan preflight lab1 lab2 lab3 lab4 lab5 lab6 lab7 lab8 verify-labs labs-clean > /dev/null

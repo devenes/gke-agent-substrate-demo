@@ -22,6 +22,7 @@ ensure_rendered_templates
 
 echo "=== Lab 1: Full-State Persistence & Actor Teleport ==="
 kubectl apply -f manifests/k8s/workerpools/pool-gvisor.yaml
+wait_for_workerpool "workshop-gvisor" 1
 ensure_atespace "${ATESPACE}"
 ensure_template "${ATESPACE}" "stateful-agent-memory" "manifests/substrate/rendered/stateful-agent-memory.yaml"
 recreate_actor "${ATESPACE}" "${ACTOR}" "stateful-agent-memory"

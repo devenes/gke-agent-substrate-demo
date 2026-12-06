@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Workshop pre-flight check verifying GKE 1.37+, node pool isolation,
+# Workshop pre-flight check verifying GKE Standard 1.37+, node pool isolation,
 # Agent Substrate control plane health, SandboxConfigs, and kubectl-ate access.
 
 PASSED=0
@@ -23,7 +23,7 @@ echo "==========================================================================
 
 echo ""
 echo "1. Local Tooling Check"
-for cmd in kubectl jq curl; do
+for cmd in kubectl jq curl python3; do
   if command -v "${cmd}" >/dev/null 2>&1; then
     pass "${cmd} installed"
   else
@@ -38,7 +38,13 @@ else
 fi
 
 echo ""
-echo "2. GKE Cluster Version & Node Pools Check"
+echo "2. GKE Cluster Version, Mode & Node Pools Check"
+if kubectl get nodes -l cloud.google.com/gke-autopilot=true --no-headers 2>/dev/null | grep -q .; then
+  fail "Connected cluster is GKE Autopilot (Agent Substrate requires GKE Standard 1.37+)"
+else
+  pass "Connected cluster is not GKE Autopilot"
+fi
+
 server_minor="$(kubectl version -o json 2>/dev/null | jq -r '.serverVersion.minor // "0"' | tr -dc '0-9')"
 if [ -n "${server_minor}" ] && [ "${server_minor}" -ge 37 ]; then
   pass "GKE control plane version is 1.${server_minor} (>= 1.37 required)"
@@ -66,7 +72,7 @@ fi
 
 echo ""
 echo "3. Agent Substrate Control Plane & Data Plane Check"
-for deploy in ate-api-server ate-controller atenet-router atenet-egress k8s-credential-provider; do
+for deploy in ate-api-server ate-controller atenet-router atenet-egress k8s-credential-provider ate-idp-server podcertcontroller; do
   ready="$(kubectl -n ate-system get deployment "${deploy}" -o jsonpath='{.status.availableReplicas}' 2>/dev/null || echo "")"
   if [ -n "${ready}" ] && [ "${ready}" -ge 1 ]; then
     pass "ate-system/${deploy} available (${ready} replica(s))"
@@ -75,8 +81,15 @@ for deploy in ate-api-server ate-controller atenet-router atenet-egress k8s-cred
   fi
 done
 
+pg_ready="$(kubectl -n ate-system get statefulset postgres -o jsonpath='{.status.readyReplicas}' 2>/dev/null || echo "0")"
+if [ -n "${pg_ready}" ] && [ "${pg_ready}" -ge 1 ]; then
+  pass "ate-system/postgres StatefulSet Ready (${pg_ready} replica(s))"
+else
+  fail "ate-system/postgres StatefulSet has 0 Ready pods"
+fi
+
 atelet_ready="$(kubectl -n ate-system get daemonset atelet -o jsonpath='{.status.numberReady}' 2>/dev/null || echo "0")"
-if [ "${atelet_ready}" -ge 1 ]; then
+if [ -n "${atelet_ready}" ] && [ "${atelet_ready}" -ge 1 ]; then
   pass "ate-system/atelet DaemonSet Ready (${atelet_ready} node(s))"
 else
   fail "ate-system/atelet DaemonSet has 0 Ready pods"
@@ -102,7 +115,14 @@ else
 fi
 
 echo ""
-echo "5. Substrate API Connectivity Check"
+echo "5. Workshop Base Resources & Substrate API Check"
+rc_ready="$(kubectl -n ate-workshop-client get deployment router-client -o jsonpath='{.status.availableReplicas}' 2>/dev/null || echo "")"
+if [ -n "${rc_ready}" ] && [ "${rc_ready}" -ge 1 ]; then
+  pass "ate-workshop-client/router-client available (${rc_ready} replica(s))"
+else
+  echo "  [INFO] ate-workshop-client/router-client not ready yet (run 'make render-templates && make base-apply' before Labs 3 and 5)"
+fi
+
 if kubectl ate get atespaces >/dev/null 2>&1; then
   pass "kubectl ate connected to ate-api-server"
 else

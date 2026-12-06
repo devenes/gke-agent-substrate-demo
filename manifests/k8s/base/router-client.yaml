@@ -1,0 +1,73 @@
+# In-cluster driver pod that authenticates to atenet-router over SPIFFE mTLS
+# using Kubernetes 1.37 PodCertificate and ClusterTrustBundle projected volumes.
+# Its SPIFFE ID (spiffe://cluster.local/ns/ate-workshop-client/sa/router-client)
+# must be listed in --ingress-allowed-spiffe-ids when installing ate-system.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: router-client
+  namespace: ate-workshop-client
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: router-client
+  namespace: ate-workshop-client
+  labels:
+    app: router-client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: router-client
+  template:
+    metadata:
+      labels:
+        app: router-client
+    spec:
+      serviceAccountName: router-client
+      containers:
+        - name: router-client
+          # Replaced by scripts/render-templates.sh or kubectl set image after build.
+          image: "${ROUTER_CLIENT_IMAGE}"
+          imagePullPolicy: IfNotPresent
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: router-client-certs
+              mountPath: /run/router-client
+              readOnly: true
+            - name: ate-api
+              mountPath: /var/run/ate
+              readOnly: true
+      volumes:
+        - name: router-client-certs
+          projected:
+            sources:
+              - clusterTrustBundle:
+                  signerName: servicedns.podcert.ate.dev/identity
+                  labelSelector:
+                    matchLabels:
+                      podcert.ate.dev/canarying: live
+                  path: router-ca.pem
+              - podCertificate:
+                  signerName: podidentity.podcert.ate.dev/identity
+                  keyType: ECDSAP256
+                  credentialBundlePath: credential-bundle.pem
+        - name: ate-api
+          projected:
+            sources:
+              - clusterTrustBundle:
+                  signerName: servicedns.podcert.ate.dev/identity
+                  labelSelector:
+                    matchLabels:
+                      podcert.ate.dev/canarying: live
+                  path: ca.crt
+              - serviceAccountToken:
+                  audience: api.ate-system.svc
+                  path: token

@@ -1,0 +1,55 @@
+# ActorTemplate for Lab 8 (Cloud Hypervisor microVM sandbox class).
+# Uses the exact same stateful-agent image as gVisor, but routes actors onto
+# the workshop-microvm WorkerPool backed by /dev/kvm nested virtualization.
+metadata:
+  atespace: tenant-alpha
+  name: stateful-agent-microvm
+workerSelector:
+  matchLabels:
+    workload: workshop-microvm
+containers:
+  - name: agent
+    image: "${STATEFUL_AGENT_IMAGE_DIGEST}"
+    command:
+      - /usr/local/bin/stateful-agent
+      - --port=80
+    env:
+      - name: AGENT_ROLE
+        value: microvm-v1
+      - name: SSL_CERT_DIR
+        value: /run/ate/egress-trust-bundle
+    wakeupProbe:
+      httpGet:
+        path: /readyz
+        port: 80
+      timeoutSeconds: 120
+    volumeMounts:
+      - name: workspace
+        mountPath: /data/workspace
+      - name: system-info
+        mountPath: /run/ate
+volumes:
+  - name: workspace
+    durableDir: {}
+  - name: system-info
+    systemInfo:
+      dataSources:
+        - actorMetadata:
+            items:
+              - field: ACTOR_METADATA_FIELD_NAME
+                path: actor-name
+              - field: ACTOR_METADATA_FIELD_ATESPACE
+                path: atespace
+              - field: ACTOR_METADATA_FIELD_UID
+                path: actor-uid
+        - trustBundle:
+            names:
+              - egress-mitm.ate.dev
+              - system-roots.ate.dev
+            path: egress-trust-bundle/trust-bundle.pem
+resources:
+  limits:
+    cpuMillicores: 1000
+    memoryBytes: 536870912
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

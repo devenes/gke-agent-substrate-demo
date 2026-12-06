@@ -1,0 +1,26 @@
+# Image-agnostic shared WorkerPool for Lab 4 (Multi-Template & Multi-Tenant).
+# Both tenant-alpha (stateful-agent) and tenant-beta (tool-runner) target this
+# single pool via workerSelector.matchLabels.
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: workshop-shared
+  namespace: ate-workshop-pools
+  labels:
+    workload: workshop-shared
+    sandbox-class: gvisor
+spec:
+  replicas: 2
+  workerImage: ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+  template:
+    nodeSelector:
+      ate.dev/pool-role: worker-gvisor
+    resources:
+      requests:
+        cpu: 500m
+        memory: 2Gi
+      limits:
+        cpu: "2"
+        memory: 2Gi

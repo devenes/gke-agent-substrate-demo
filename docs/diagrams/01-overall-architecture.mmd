@@ -1,0 +1,51 @@
+flowchart TB
+    Client["Client Pod or kubectl ate proxy\n(SPIFFE PodCertificate + header: ate-target-actor)"]
+
+    subgraph ControlPlane["Substrate Control Plane (ate-system-infra Node Pool)"]
+        Router["atenet-router\n(Envoy + ext_proc + Request Parking)"]
+        API["ate-api-server\n(gRPC Control API + OpenFGA AuthZ)"]
+        Controller["ate-controller\n(Reconciles WorkerPool and SandboxConfig CRDs)"]
+        Egress["atenet-egress\n(MITM TLS + EgressPolicy + Header Injection)"]
+        CredProv["k8s-credential-provider\n(Atespace-to-Namespace Secret Policy)"]
+        IDP["ate-idp-server\n(Actor JWT OIDC JWKS Discovery)"]
+        PodCert["podcertcontroller\n(PodCertificate and ClusterTrustBundle Signer)"]
+    end
+
+    subgraph Database["State Store (ate-postgres Node Pool)"]
+        PG[("PostgreSQL\nActors, Templates, Tags, Policies, Workers")]
+    end
+
+    subgraph WorkerNode["GKE Worker Node (ate-workers-gvisor or ate-workers-microvm)"]
+        Atelet["atelet DaemonSet\n(OCI Bundle, Snapshot Streaming, Asset Cache)"]
+        subgraph WorkerPod["Worker Pod (ateworker-gvisor or ateworker-microvm)"]
+            Atunnel["atunnel\n(Ingress mTLS + Transparent Egress Redirect)"]
+            Actor1["Actor A Sandbox\n(gVisor or microVM)"]
+            Actor2["Actor B Sandbox\n(gVisor or microVM)"]
+        end
+    end
+
+    subgraph Storage["Google Cloud Storage"]
+        SnapBucket[("Snapshot Bucket\nPer-Actor Downscoped Tokens")]
+        AssetBucket[("Assets Bucket\nmicroVM Binaries (atelet read-only)")]
+    end
+
+    ExtAPI["External HTTPS API\n(Approved by EgressPolicy)"]
+
+    Client -->|"mTLS :443 or CONNECT :8444"| Router
+    Router -->|"ResumeActor gRPC"| API
+    API --> PG
+    Controller -->|"Watch CRDs and Sync Workers"| API
+    API -->|"Run / Restore / Suspend RPC"| Atelet
+    Atelet -->|"Drive runsc or Cloud Hypervisor"| WorkerPod
+    Atelet -->|"Downscoped GCS Token"| SnapBucket
+    Atelet -->|"Read Runtime Assets"| AssetBucket
+    Router -->|"mTLS :443 to Worker"| Atunnel
+    Atunnel --> Actor1
+    Atunnel --> Actor2
+    Actor1 -->|"nftables REDIRECT"| Atunnel
+    Atunnel -->|"mTLS CONNECT (Per-Actor Cert)"| Egress
+    Egress -->|"Resolve Secret"| CredProv
+    Egress -->|"Mint Actor JWT"| API
+    Egress -->|"HTTPS + Injected Credential"| ExtAPI
+    IDP -.->|"JWKS Verification"| ExtAPI
+    PodCert -.->|"Issues Pod Certs"| ControlPlane

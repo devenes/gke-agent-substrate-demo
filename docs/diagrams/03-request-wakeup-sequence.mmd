@@ -1,0 +1,25 @@
+sequenceDiagram
+    autonumber
+    participant Client as Client (SPIFFE mTLS)
+    participant Router as atenet-router (Envoy + ext_proc)
+    participant API as ate-api-server (PostgreSQL)
+    participant Atelet as atelet (Worker Node)
+    participant Worker as ateworker + atunnel
+    participant GCS as GCS Snapshot Bucket
+
+    Client->>Router: POST /step (header: ate-target-actor: tenant-alpha/lab1-agent)
+    Router->>Router: Validate client PodCertificate SPIFFE ID
+    Router->>API: gRPC ResumeActor(tenant-alpha/lab1-agent)
+    API->>API: Select warm Worker matching workerSelector and capacity
+    API->>API: Mint short-lived downscoped GCS token for actor prefix
+    API->>Atelet: Restore(actor, worker, snapshot location, downscoped token)
+    Atelet->>GCS: Stream memory, rootfs, and durableDir snapshot
+    GCS-->>Atelet: Snapshot bytes
+    Atelet->>Worker: Restore gVisor or microVM sandbox
+    Worker->>Worker: Poll wakeupProbe GET /readyz (1ms loop) -> HTTP 200
+    Worker-->>Atelet: Actor RUNNING
+    Atelet-->>API: Restore complete (Worker Pod IP)
+    API-->>Router: Actor RUNNING on Worker Pod IP
+    Router->>Worker: Forward POST /step over mTLS (:443)
+    Worker-->>Router: HTTP 200 JSON (memory=3, rootfs=3, volume=3)
+    Router-->>Client: HTTP 200 JSON

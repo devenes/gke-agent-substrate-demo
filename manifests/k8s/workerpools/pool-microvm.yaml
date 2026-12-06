@@ -1,0 +1,31 @@
+# Cloud Hypervisor microVM WorkerPool for Lab 8.
+# Runs on the nested-virtualization node pool (ate-workers-microvm) where
+# atelet advertises the ate.dev/kvm extended resource. atecontroller adds the
+# built-in toleration for ate.dev/sandboxClass=microvm:NoSchedule automatically.
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: workshop-microvm
+  namespace: ate-workshop-pools
+  labels:
+    workload: workshop-microvm
+    sandbox-class: microvm
+spec:
+  replicas: 2
+  workerImage: ghcr.io/agent-substrate/substrate/ateworker-microvm:v1.0.1
+  sandboxClasses:
+    - name: microvm
+      configRef:
+        name: microvm
+  template:
+    nodeSelector:
+      ate.dev/pool-role: worker-microvm
+    # Worker memory limit must leave room for both guest RAM (512Mi) and
+    # Cloud Hypervisor + virtiofsd host overhead.
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1536Mi
+      limits:
+        cpu: "2"
+        memory: 1536Mi

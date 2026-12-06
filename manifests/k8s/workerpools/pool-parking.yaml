@@ -1,0 +1,28 @@
+# Intentionally small WorkerPool for Lab 5 (Request Parking).
+# Each of the 2 workers exposes 1 CPU and 1Gi memory, which fits exactly one
+# stateful-agent-parking actor (1000m CPU, 512Mi RAM). Sending concurrent
+# traffic to 4 actors saturates the pool and exercises atenet-router request
+# parking instead of immediate HTTP 503 failures.
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: workshop-parking
+  namespace: ate-workshop-pools
+  labels:
+    workload: workshop-parking
+    sandbox-class: gvisor
+spec:
+  replicas: 2
+  workerImage: ghcr.io/agent-substrate/substrate/ateworker-gvisor:v1.0.1
+  sandboxClasses:
+    - name: gvisor
+  template:
+    nodeSelector:
+      ate.dev/pool-role: worker-gvisor
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        cpu: "1"
+        memory: 1Gi

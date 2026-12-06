@@ -1,0 +1,20 @@
+stateDiagram-v2
+    [*] --> ACTOR_STATE_SUSPENDED: CreateActor (points to Golden Snapshot or Tag)
+
+    ACTOR_STATE_SUSPENDED --> ACTOR_STATE_RESUMING: ResumeActor (API or atenet-router wakeup)
+    ACTOR_STATE_RESUMING --> ACTOR_STATE_RUNNING: Restore complete + wakeupProbe HTTP 200
+    ACTOR_STATE_RESUMING --> ACTOR_STATE_CRASHED: Restore error or wakeupProbe timeout
+
+    ACTOR_STATE_RUNNING --> ACTOR_STATE_SUSPENDING: SuspendActor (async or --mode=sync)
+    ACTOR_STATE_SUSPENDING --> ACTOR_STATE_SUSPENDED: Checkpoint saved + worker slot freed
+    ACTOR_STATE_RUNNING --> ACTOR_STATE_CRASHED: Worker pod deleted after grace window or OOM
+
+    ACTOR_STATE_CRASHED --> ACTOR_STATE_REVERTING: RevertActor (discard crashed state)
+    ACTOR_STATE_RUNNING --> ACTOR_STATE_REVERTING: RevertActor (rollback to last external snapshot)
+    ACTOR_STATE_SUSPENDED --> ACTOR_STATE_REVERTING: RevertActor (discard node-local snapshot)
+    ACTOR_STATE_REVERTING --> ACTOR_STATE_SUSPENDED: Pointed back to last durable GCS snapshot
+
+    ACTOR_STATE_SUSPENDED --> ACTOR_STATE_DELETING: DeleteActor
+    ACTOR_STATE_RUNNING --> ACTOR_STATE_DELETING: DeleteActor
+    ACTOR_STATE_CRASHED --> ACTOR_STATE_DELETING: DeleteActor
+    ACTOR_STATE_DELETING --> [*]

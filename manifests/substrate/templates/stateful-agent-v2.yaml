@@ -1,0 +1,56 @@
+# Immutable v2 ActorTemplate for Lab 7 (Template Upgrade).
+# Demonstrates switching a suspended actor to a new template version while
+# preserving its durableDir volume data.
+metadata:
+  atespace: tenant-alpha
+  name: stateful-agent-v2
+workerSelector:
+  matchLabels:
+    workload: workshop-gvisor
+containers:
+  - name: agent
+    image: "${STATEFUL_AGENT_IMAGE_DIGEST}"
+    command:
+      - /usr/local/bin/stateful-agent
+      - --port=80
+      - --extra-port=9090
+    env:
+      - name: AGENT_ROLE
+        value: workshop-v2-upgraded
+      - name: SSL_CERT_DIR
+        value: /run/ate/egress-trust-bundle
+    wakeupProbe:
+      httpGet:
+        path: /readyz
+        port: 80
+      timeoutSeconds: 30
+    volumeMounts:
+      - name: workspace
+        mountPath: /data/workspace
+      - name: system-info
+        mountPath: /run/ate
+volumes:
+  - name: workspace
+    durableDir: {}
+  - name: system-info
+    systemInfo:
+      dataSources:
+        - actorMetadata:
+            items:
+              - field: ACTOR_METADATA_FIELD_NAME
+                path: actor-name
+              - field: ACTOR_METADATA_FIELD_ATESPACE
+                path: atespace
+              - field: ACTOR_METADATA_FIELD_UID
+                path: actor-uid
+        - trustBundle:
+            names:
+              - egress-mitm.ate.dev
+              - system-roots.ate.dev
+            path: egress-trust-bundle/trust-bundle.pem
+resources:
+  limits:
+    cpuMillicores: 500
+    memoryBytes: 536870912
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY

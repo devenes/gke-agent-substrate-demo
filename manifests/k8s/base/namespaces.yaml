@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ate-workshop-pools
+  labels:
+    workshop: gke-agent-substrate
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ate-workshop-client
+  labels:
+    workshop: gke-agent-substrate
+    # Required by Substrate ate-system NetworkPolicy to reach api.ate-system.svc:443
+    ate.dev/api-access: "true"
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ate-workshop-identities
+  labels:
+    workshop: gke-agent-substrate
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: workshop-secrets
+  labels:
+    workshop: gke-agent-substrate

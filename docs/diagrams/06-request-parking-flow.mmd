@@ -1,0 +1,20 @@
+flowchart TD
+    Req["Inbound HTTP Request\n(header: ate-target-actor)"] --> Router["atenet-router\n(Envoy ext_proc)"]
+    Router --> Resume["Call ate-api-server ResumeActor"]
+    Resume --> Check{"Worker slot\navailable?"}
+
+    Check -->|"Yes (OK)"| Route["Route directly to Worker Pod\n(zero parking slots used)"]
+    Check -->|"No (ResourceExhausted\nor Unavailable)"| LotCheck{"Parking lot has room?\n(default max: 1024)"}
+
+    LotCheck -->|"Lot full"| Shed["Return HTTP 503\n(router at capacity)"]
+    LotCheck -->|"Slot available"| Park["Park request in flight registry\n(deduplicate concurrent calls per actor)"]
+
+    Park --> Backoff["Retry ResumeActor with backoff\nuntil park budget (default: 5s)"]
+    Backoff --> RetryResult{"Slot freed before\nbudget expires?"}
+
+    RetryResult -->|"Yes"| Route
+    RetryResult -->|"In-flight restore still running"| WaitLate["Wait up to budget + 4s\n(never cancel committed restore)"]
+    WaitLate --> LateDone{"Restore finished\nin time?"}
+    LateDone -->|"Yes"| Route
+    LateDone -->|"No"| StillResuming["Return HTTP 503\n(actor is still resuming, retry)"]
+    RetryResult -->|"No, budget expired"| BudgetOut["Return HTTP 503\n(no worker has room for the actor)"]

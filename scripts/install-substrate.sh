@@ -8,6 +8,11 @@ SUBSTRATE_VERSION="${SUBSTRATE_VERSION:-v1.0.1}"
 SUBSTRATE_IMAGE_REPO="${SUBSTRATE_IMAGE_REPO:-ghcr.io/agent-substrate/substrate}"
 SUBSTRATE_SRC_DIR="${SUBSTRATE_SRC_DIR:-/tmp/agent-substrate-${SUBSTRATE_VERSION}}"
 SANDBOX_CLASSES="${SANDBOX_CLASSES:-gvisor,microvm}"
+# Bundled PostgreSQL requests a 500Gi PVC, which exceeds the default 500 GB
+# regional SSD_TOTAL_GB quota when combined with pd-balanced node boot disks.
+# Default to GKE's 'standard' (pd-standard) StorageClass for workshops; override
+# with ATE_API_POSTGRES_STORAGE_CLASS=standard-rwo or dynamic-rwo in production.
+POSTGRES_STORAGE_CLASS="${ATE_API_POSTGRES_STORAGE_CLASS:-standard}"
 ACTION="${1:-install}"
 
 require_cmd() {
@@ -66,6 +71,7 @@ main() {
       echo "  Snapshot location : ${SNAPSHOT_LOCATION}"
       echo "  Transfer GSA      : ${SNAPSHOT_TRANSFER_GSA_NAME}"
       echo "  Sandbox classes   : ${SANDBOX_CLASSES}"
+      echo "  Postgres SC       : ${POSTGRES_STORAGE_CLASS}"
       echo "  Ingress SPIFFE IDs: ${allowed_spiffe_ids}"
       (
         cd "${SUBSTRATE_SRC_DIR}"
@@ -75,6 +81,7 @@ main() {
           --storage-bucket-name="${BUCKET_NAME}" \
           --snapshot-location="${SNAPSHOT_LOCATION}" \
           --snapshot-transfer-gsa-name="${SNAPSHOT_TRANSFER_GSA_NAME}" \
+          --ateapi-postgres-storage-class="${POSTGRES_STORAGE_CLASS}" \
           --cordon-system-infra-components \
           --sandbox-classes="${SANDBOX_CLASSES}" \
           --credential-provider='{"name":"k8s.io"}' \

@@ -55,6 +55,7 @@ run_fidelity_case() {
     echo "[FAIL] Fidelity ${mode} mismatch." >&2
     exit 1
   fi
+  kubectl ate suspend actor "${actor}" -a "${ATESPACE}" >/dev/null
   echo "  [PASS] ${mode} fidelity matches expected state preservation."
 }
 

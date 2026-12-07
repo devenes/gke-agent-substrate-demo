@@ -72,7 +72,7 @@ flowchart TB
 | `atenet-egress` | Deployment (`ate-system`) | `ate-system-infra` | Envoy mTLS CONNECT `:443` + MITM TLS | Short-lived cached actor JWTs and actor certs |
 | `k8s-credential-provider` | Deployment (`ate-system`) | `ate-system-infra` | gRPC (from `atenet-egress` only), `/statusz` `:4040` | 10s Secret value cache, namespace policy ConfigMap |
 | `ate-idp-server` | Deployment (`ate-system`) | `ate-system-infra` | HTTPS OIDC discovery + JWKS | Public signing keys from `actor-id-jwt-pool` Secret |
-| `podcertcontroller` | Deployment (`ate-system`) | `ate-system-infra` | K8s `certificates.k8s.io` APIs | CA pool Secrets for Pod and Service identity |
+| `podcertificate-controller` | Deployment (`podcertificate-controller-system`) | `ate-system-infra` | K8s `certificates.k8s.io` APIs | CA pool Secrets for Pod and Service identity |
 
 ## 3. Component-by-Component Engineering Analysis
 

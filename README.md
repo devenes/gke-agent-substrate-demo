@@ -106,7 +106,7 @@ See [`docs/04-labs-step-by-step-guide.md`](docs/04-labs-step-by-step-guide.md) f
 - Terraform `>= 1.10.0` (tested on `1.17.x`)
 - Go `>= 1.27.4` (matches upstream Agent Substrate `v1.0.1`)
 - Docker (with Buildx for `linux/amd64` builds), `kubectl`, `jq`, `curl`, `python3`
-- `kubectl-ate` plugin (`v1.0.1`, install with `make install-tools` or download from [agent-substrate/substrate](https://github.com/agent-substrate/substrate/releases))
+- `kubectl-ate` plugin (`v1.0.1`, install verified release binary with `make install-tools` via [`scripts/install-kubectl-ate.sh`](scripts/install-kubectl-ate.sh))
 
 ### Provision, Install, and Run
 

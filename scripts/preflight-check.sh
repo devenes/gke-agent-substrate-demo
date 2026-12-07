@@ -72,7 +72,7 @@ fi
 
 echo ""
 echo "3. Agent Substrate Control Plane & Data Plane Check"
-for deploy in ate-api-server ate-controller atenet-router atenet-egress k8s-credential-provider ate-idp-server podcertcontroller; do
+for deploy in ate-api-server ate-controller atenet-router atenet-egress k8s-credential-provider ate-idp-server; do
   ready="$(kubectl -n ate-system get deployment "${deploy}" -o jsonpath='{.status.availableReplicas}' 2>/dev/null || echo "")"
   if [ -n "${ready}" ] && [ "${ready}" -ge 1 ]; then
     pass "ate-system/${deploy} available (${ready} replica(s))"
@@ -80,6 +80,13 @@ for deploy in ate-api-server ate-controller atenet-router atenet-egress k8s-cred
     fail "ate-system/${deploy} not available"
   fi
 done
+
+podcert_ready="$(kubectl -n podcertificate-controller-system get deployment podcertificate-controller -o jsonpath='{.status.availableReplicas}' 2>/dev/null || echo "")"
+if [ -n "${podcert_ready}" ] && [ "${podcert_ready}" -ge 1 ]; then
+  pass "podcertificate-controller-system/podcertificate-controller available (${podcert_ready} replica(s))"
+else
+  fail "podcertificate-controller-system/podcertificate-controller not available"
+fi
 
 pg_ready="$(kubectl -n ate-system get statefulset postgres -o jsonpath='{.status.readyReplicas}' 2>/dev/null || echo "0")"
 if [ -n "${pg_ready}" ] && [ "${pg_ready}" -ge 1 ]; then

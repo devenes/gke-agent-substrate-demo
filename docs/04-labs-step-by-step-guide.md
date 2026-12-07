@@ -197,8 +197,8 @@ flowchart LR
 2. Send two concurrent requests to `lab5-park-03` and `lab5-park-04`.
    - `ate-api-server` returns `ResourceExhausted: no worker has room for the actor`.
    - Instead of returning `503` right away, `atenet-router` admits both requests into its **parking lot** and retries with backoff.
-3. Two seconds later (inside the default `5s` park budget), suspend `lab5-park-01` and `lab5-park-02`.
-4. **Expected result:** `router-client` reports `HTTP 200` for both `lab5-park-03` and `lab5-park-04` with latencies around 2 to 3 seconds (parking wait + sub-second restore).
+3. One second later (inside the default `5s` park budget), suspend `lab5-park-01` and `lab5-park-02` in parallel so both worker slots free up before the budget expires.
+4. **Expected result:** `router-client` reports `HTTP 200` for both `lab5-park-03` and `lab5-park-04` with latencies around 2.5 to 3.5 seconds (parking wait + sub-second restore).
 5. **Bonus test:** Repeat step 2 without suspending `lab5-park-01` and `lab5-park-02`. After 5 seconds, `atenet-router` cleanly returns `HTTP 503` with `no worker has room for the actor`.
 
 ---
@@ -240,9 +240,9 @@ sequenceDiagram
 2. **Default-deny proof:** Call `POST /egress/fetch` targeting `https://httpbin.org/headers` with no `EgressPolicy`. The call fails because all outbound traffic is blocked by default.
 3. **Allowlist only:** Apply [`manifests/substrate/policies/egress-allow-https.yaml`](../manifests/substrate/policies/egress-allow-https.yaml). Repeat the fetch: succeeds with `status_code: 200` and lists the loaded MITM trust bundle CA.
 4. **Kubernetes Secret injection:**
-   - Apply [`manifests/k8s/policies/credential-provider-namespace-policy.yaml`](../manifests/k8s/policies/credential-provider-namespace-policy.yaml) so `k8s-credential-provider` allows `tenant-alpha` to read `workshop-secrets`.
-   - Apply [`manifests/substrate/policies/egress-secret-injection.yaml`](../manifests/substrate/policies/egress-secret-injection.yaml).
-   - Send `{"url":"https://httpbin.org/headers","headers":{"Authorization":"placeholder"}}`.
+   - Apply [`manifests/k8s/policies/credential-provider-namespace-policy.yaml`](../manifests/k8s/policies/credential-provider-namespace-policy.yaml) so `k8s-credential-provider` allows `tenant-alpha` to read `workshop-secrets`, and restart `deployment/k8s-credential-provider` (`v1.0.1` loads the policy file once at startup).
+   - Replace the egress policy with [`manifests/substrate/policies/egress-secret-injection.yaml`](../manifests/substrate/policies/egress-secret-injection.yaml).
+   - Send `{"url":"https://httpbin.org/headers","headers":{"Authorization":"placeholder"}}` (retrying across the 5s DNS relay and 10s `--egress-policy-cache-ttl` propagation window).
    - Confirm `httpbin.org` received `Bearer workshop-demo-injected-secret-token` while the actor only ever saw `placeholder`.
 5. **Per-actor JWT injection:**
    - Replace the policy with [`manifests/substrate/policies/egress-actor-jwt.yaml`](../manifests/substrate/policies/egress-actor-jwt.yaml).
@@ -296,8 +296,8 @@ sequenceDiagram
    ```
 2. Apply [`manifests/k8s/workerpools/pool-microvm.yaml`](../manifests/k8s/workerpools/pool-microvm.yaml) and create `stateful-agent-microvm`.
 3. Compare `GET /healthz` (`kernel_version`) between `lab8-gvisor` and `lab8-microvm`:
-   - `lab8-gvisor` reports gVisor's userspace Sentry Linux ABI string.
-   - `lab8-microvm` reports the dedicated Kata Linux guest kernel running inside Cloud Hypervisor.
+   - `lab8-gvisor` reports gVisor's userspace Sentry Linux ABI string (for example `Linux version 4.19.0-gvisor ...`).
+   - `lab8-microvm` reports the dedicated Linux guest kernel running inside Cloud Hypervisor (for example `Linux version 6.18.56 ...`).
 4. Call `POST /step` on `lab8-microvm`, suspend with `--mode=sync`, wake it, and call `POST /step` again. Confirm `memory_count: 2` and `volume_count: 2` prove full Cloud Hypervisor guest RAM + `virtio-fs` persistence!
 
 ---

@@ -81,8 +81,14 @@ jobs:
       - name: Install yamllint
         run: pip install --quiet yamllint
 
-      - name: Run yamllint on manifests and workflow
-        run: yamllint -c .yamllint.yaml manifests/ .github/workflows/ci.yml .yamllint.yaml
+      - name: Run yamllint on manifests, workflows, and GitHub config
+        run: >
+          yamllint -c .yamllint.yaml
+          manifests/
+          .github/workflows/ci.yml
+          .github/dependabot.yml
+          .github/ISSUE_TEMPLATE/
+          .yamllint.yaml
 
       - name: Verify Kustomize base builds without placeholders
         run: |
@@ -114,6 +120,27 @@ jobs:
 
       - name: Check documentation style (no em dashes or banned phrases)
         run: python3 scripts/check-docs-style.py
+
+      - name: Verify relative Markdown links resolve cleanly
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          root = pathlib.Path(".")
+          broken = []
+          for md in sorted(list(root.glob("*.md")) + list(root.glob("docs/*.md"))):
+              text = md.read_text(encoding="utf-8")
+              for m in re.finditer(r"\[[^\]]*\]\(([^)]+)\)", text):
+                  href = m.group(1).strip()
+                  if href.startswith(("http://", "https://", "#", "mailto:")):
+                      continue
+                  target = href.split("#")[0]
+                  if target and not (md.parent / target).resolve().exists():
+                      broken.append(f"{md}: broken link -> {href}")
+          if broken:
+              print("\n".join(broken), file=sys.stderr)
+              sys.exit(1)
+          print("[PASS] All relative Markdown links verified.")
+          PY
 
       - name: Verify Makefile targets dry-run
         run: |

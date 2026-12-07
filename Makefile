@@ -141,7 +141,7 @@ lint: ## Run Terraform fmt/validate, Kustomize, yamllint, shellcheck, and docs s
 	terraform -chdir=terraform init -backend=false >/dev/null
 	terraform -chdir=terraform validate
 	kubectl kustomize manifests/k8s/base >/dev/null
-	yamllint -c .yamllint.yaml manifests/ .github/workflows/ci.yml .yamllint.yaml
+	yamllint -c .yamllint.yaml manifests/ .github/workflows/ci.yml .github/dependabot.yml .github/ISSUE_TEMPLATE/ .yamllint.yaml
 	bash -n scripts/*.sh
 	shellcheck --severity=warning -x scripts/*.sh
 	python3 scripts/check-docs-style.py

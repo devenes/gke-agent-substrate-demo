@@ -59,6 +59,9 @@ rfs="$(echo "${resp}" | jq -r '.rootfs_count')"
 vol="$(echo "${resp}" | jq -r '.volume_count')"
 
 if [ "${mem}" = "3" ] && [ "${rfs}" = "3" ] && [ "${vol}" = "3" ]; then
+  stop_proxy "${PROXY_PID}"
+  PROXY_PID=""
+  kubectl ate suspend actor "${ACTOR}" -a "${ATESPACE}" >/dev/null
   echo "[PASS] Lab 1 verified: memory=${mem}, rootfs=${rfs}, volume=${vol} survived suspend and resume."
 else
   echo "[FAIL] Expected all counters to equal 3, got memory=${mem}, rootfs=${rfs}, volume=${vol}." >&2

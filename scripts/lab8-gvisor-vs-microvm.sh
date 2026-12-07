@@ -71,4 +71,8 @@ assert_eq "microVM memory_count" "$(echo "${resp}" | jq -r '.memory_count')" "2"
 assert_eq "microVM rootfs_count" "$(echo "${resp}" | jq -r '.rootfs_count')" "2"
 assert_eq "microVM volume_count" "$(echo "${resp}" | jq -r '.volume_count')" "2"
 
+stop_proxy "${PROXY_PID}"
+PROXY_PID=""
+kubectl ate suspend actor lab8-gvisor -a "${ATESPACE}" >/dev/null
+kubectl ate suspend actor lab8-microvm -a "${ATESPACE}" >/dev/null
 echo "[PASS] Lab 8 verified: distinct kernels confirmed and guest RAM + rootfs + virtio-fs survived microVM suspend/resume."

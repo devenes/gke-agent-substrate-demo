@@ -101,4 +101,8 @@ assert_eq "Upgraded actor preserved volume_count" "$(echo "${v2_state}" | jq -r 
 note_kept="$(echo "${v2_state}" | jq -r '(.volume_notes // []) | index("checkpoint-before-tag") != null')"
 assert_eq "Upgraded actor preserved durableDir note" "${note_kept}" "true"
 
+stop_proxy "${PROXY_PID}"
+PROXY_PID=""
+kubectl ate suspend actor lab7-origin -a tenant-alpha >/dev/null
+kubectl ate suspend actor lab7-fork -a tenant-alpha >/dev/null
 echo "[PASS] Lab 7 verified: OpenFGA AccessPolicy, Snapshot Tag fork, and v2 upgrade succeeded."

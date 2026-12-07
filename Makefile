@@ -15,8 +15,8 @@ help: ## Show available workshop targets
 		/^[a-zA-Z0-9_-]+:.*?##/ { printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2 } \
 		END { printf "\n" }' $(MAKEFILE_LIST)
 
-install-tools: ## Install kubectl-ate plugin matching SUBSTRATE_VERSION via go install
-	go install go.ate.dev/substrate/cmd/kubectl-ate@$(SUBSTRATE_VERSION)
+install-tools: ## Install verified kubectl-ate binary matching SUBSTRATE_VERSION
+	SUBSTRATE_VERSION=$(SUBSTRATE_VERSION) ./scripts/install-kubectl-ate.sh
 
 infra-init: ## Initialize Terraform providers in terraform/
 	terraform -chdir=terraform init
@@ -124,7 +124,12 @@ labs-clean: ## Delete workshop actors, tags, policies, templates, and WorkerPool
 		done; \
 		kubectl ate delete access-policy -a "$$space" >/dev/null 2>&1 || true; \
 	done
-	@kubectl -n ate-system delete configmap k8s-credential-provider-namespace-policy --ignore-not-found=true
+	@if kubectl -n ate-system get configmap k8s-credential-provider-namespace-policy >/dev/null 2>&1; then \
+		kubectl -n ate-system patch configmap k8s-credential-provider-namespace-policy --type merge \
+			-p '{"data":{"namespace-policy.yaml":"policies: []\n"}}'; \
+		kubectl -n ate-system rollout restart deployment/k8s-credential-provider; \
+		kubectl -n ate-system rollout status deployment/k8s-credential-provider --timeout=60s; \
+	fi
 	@kubectl delete -f manifests/k8s/workerpools/ --ignore-not-found=true
 
 test: ## Run Go unit tests with race detector and coverage

@@ -23,7 +23,8 @@ wait_for_workerpool "workshop-gvisor" 2
 ensure_atespace "${ATESPACE}"
 ensure_template "${ATESPACE}" "stateful-agent-memory" "manifests/substrate/rendered/stateful-agent-memory.yaml"
 
-echo "[Step 1] Recording worker pod count before creating ${ACTOR_COUNT} actors:"
+echo "[Step 1] Recording worker pod count and releasing any leftover running actors in ${ATESPACE}:"
+suspend_running_actors "${ATESPACE}"
 pods_before="$(kubectl -n ate-workshop-pools get pods -l workload=workshop-gvisor --no-headers 2>/dev/null | wc -l | tr -d ' ')"
 if [ "${pods_before}" = "0" ]; then
   pods_before="$(kubectl -n ate-workshop-pools get pods --no-headers | grep -c '^workshop-gvisor-' || true)"
@@ -33,8 +34,9 @@ echo "  Initial workshop-gvisor worker pod count: ${pods_before}"
 
 echo ""
 echo "[Step 2] Creating ${ACTOR_COUNT} stateful actors (all start SUSPENDED, consuming 0 CPU):"
-for i in $(seq -w 1 "${ACTOR_COUNT}"); do
-  recreate_actor "${ATESPACE}" "${PREFIX}-${i}" "stateful-agent-memory" >/dev/null
+for ((i = 1; i <= ACTOR_COUNT; i++)); do
+  actor_num="$(printf '%02d' "${i}")"
+  recreate_actor "${ATESPACE}" "${PREFIX}-${actor_num}" "stateful-agent-memory" >/dev/null
 done
 kubectl ate get actors -a "${ATESPACE}"
 
@@ -44,11 +46,12 @@ build_actor_csv() {
   local start_idx="$1"
   local end_idx="$2"
   local csv=""
-  for idx in $(seq -w "${start_idx}" "${end_idx}"); do
+  local idx
+  for ((idx = start_idx; idx <= end_idx; idx++)); do
     if [ -n "${csv}" ]; then
       csv="${csv},"
     fi
-    csv="${csv}${PREFIX}-${idx}"
+    csv="${csv}${PREFIX}-$(printf '%02d' "${idx}")"
   done
   echo "${csv}"
 }
@@ -73,8 +76,8 @@ kubectl ate get workers -l workload=workshop-gvisor
 
 echo ""
 echo "[Step 4] Suspending Wave 1 actors (releasing worker capacity back to the warm pool):"
-for i in $(seq -w 1 "${wave1_end}"); do
-  kubectl ate suspend actor "${PREFIX}-${i}" -a "${ATESPACE}" --mode=sync >/dev/null
+for ((i = 1; i <= wave1_end; i++)); do
+  kubectl ate suspend actor "${PREFIX}-$(printf '%02d' "${i}")" -a "${ATESPACE}" --mode=sync >/dev/null
 done
 
 if [ "${ACTOR_COUNT}" -gt "${wave1_end}" ]; then
@@ -95,8 +98,8 @@ if [ "${ACTOR_COUNT}" -gt "${wave1_end}" ]; then
 
   echo ""
   echo "[Step 6] Suspending Wave 2 actors and re-waking Wave 1 to verify RAM state survived multiplexing:"
-  for i in $(seq -w "${wave2_start}" "${ACTOR_COUNT}"); do
-    kubectl ate suspend actor "${PREFIX}-${i}" -a "${ATESPACE}" --mode=sync >/dev/null
+  for ((i = wave2_start; i <= ACTOR_COUNT; i++)); do
+    kubectl ate suspend actor "${PREFIX}-$(printf '%02d' "${i}")" -a "${ATESPACE}" --mode=sync >/dev/null
   done
 fi
 
@@ -125,4 +128,5 @@ kubectl -n ate-workshop-pools get pods
 assert_eq "workshop-gvisor worker pod count unchanged" "${pods_after}" "${pods_before}"
 
 kubectl ate get actors -a "${ATESPACE}"
+suspend_running_actors "${ATESPACE}"
 echo "[PASS] Lab 3 verified: ${ACTOR_COUNT} actors multiplexed across ${pods_after} steady worker Pods with zero Pod churn."

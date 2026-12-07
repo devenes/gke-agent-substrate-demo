@@ -87,6 +87,27 @@ assert_eq() {
   fi
 }
 
+# Suspends any currently RUNNING actors in an atespace in parallel so warm
+# worker capacity stays free when labs run sequentially (for example make verify-labs).
+suspend_running_actors() {
+  local atespace="$1"
+  local running
+  running="$(kubectl ate get actors -a "${atespace}" -o json 2>/dev/null \
+    | jq -r '.actors[]? | select(.status.state == "ACTOR_STATE_RUNNING") | .metadata.name' 2>/dev/null || true)"
+  if [ -z "${running}" ]; then
+    return 0
+  fi
+  local pids=()
+  while IFS= read -r actor; do
+    [ -n "${actor}" ] || continue
+    kubectl ate suspend actor "${actor}" -a "${atespace}" >/dev/null 2>&1 &
+    pids+=("$!")
+  done <<< "${running}"
+  for pid in "${pids[@]}"; do
+    wait "${pid}" || true
+  done
+}
+
 # Opens a background kubectl ate proxy actor tunnel and prints its PID.
 start_actor_proxy() {
   local atespace="$1"

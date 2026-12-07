@@ -52,6 +52,12 @@ kubectl ate get actors -A
 alpha_space="$(echo "${alpha_resp}" | jq -r '.actor.atespace')"
 beta_space="$(echo "${beta_resp}" | jq -r '.actor.atespace')"
 if [ "${alpha_space}" = "tenant-alpha" ] && [ "${beta_space}" = "tenant-beta" ]; then
+  stop_proxy "${PROXY_ALPHA_PID}"
+  stop_proxy "${PROXY_BETA_PID}"
+  PROXY_ALPHA_PID=""
+  PROXY_BETA_PID=""
+  kubectl ate suspend actor "lab4-alpha-agent" -a "tenant-alpha" >/dev/null
+  kubectl ate suspend actor "lab4-beta-tools" -a "tenant-beta" >/dev/null
   echo "[PASS] Lab 4 verified: distinct binaries and atespaces safely share workshop-shared."
 else
   echo "[FAIL] Unexpected actorMetadata atespaces: alpha=${alpha_space}, beta=${beta_space}" >&2

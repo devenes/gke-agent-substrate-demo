@@ -1,10 +1,14 @@
-FROM golang:1.27.4-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS builder
+
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
 
 WORKDIR /src
 COPY go.mod ./
 COPY apps/tool-runner ./apps/tool-runner
 
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/tool-runner ./apps/tool-runner
+RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+    go build -trimpath -ldflags="-s -w" -o /out/tool-runner ./apps/tool-runner
 
 FROM alpine:3.25
 

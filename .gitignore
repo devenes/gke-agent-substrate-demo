@@ -12,9 +12,11 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 .terraform.tfstate.lock.info
+.terraform.lock.hcl
 .terraformrc
 terraform.rc
 *.tfplan
+tfplan
 
 # Local environment and rendered manifests
 .env

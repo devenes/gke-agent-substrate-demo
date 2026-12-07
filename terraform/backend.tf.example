@@ -5,6 +5,6 @@
 # terraform {
 #   backend "gcs" {
 #     bucket = "your-terraform-state-bucket"
-#     prefix = "gke-agent-substrate-demo/state"
+#     prefix = "gke-agent-substrate-workshop/state"
 #   }
 # }

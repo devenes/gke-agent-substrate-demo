@@ -18,7 +18,7 @@ variable "zone" {
 variable "cluster_name" {
   description = "Name of the GKE Standard cluster."
   type        = string
-  default     = "gke-agent-substrate-demo"
+  default     = "gke-agent-substrate-workshop"
 }
 
 variable "gke_version" {

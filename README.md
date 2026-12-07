@@ -1,6 +1,6 @@
 # GKE Agent Substrate Workshop & Demo Platform
 
-[![CI](https://github.com/devenes/gke-agent-substrate-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/devenes/gke-agent-substrate-demo/actions/workflows/ci.yml)
+[![CI](https://github.com/devenes/gke-agent-substrate-workshop/actions/workflows/ci.yml/badge.svg)](https://github.com/devenes/gke-agent-substrate-workshop/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Agent Substrate v1.0.1](https://img.shields.io/badge/Agent_Substrate-v1.0.1-0ea5e9.svg)](https://github.com/agent-substrate/substrate/releases/tag/v1.0.1)
 [![GKE 1.37+](https://img.shields.io/badge/GKE_Standard-1.37%2B-4285F4.svg)](https://cloud.google.com/kubernetes-engine)

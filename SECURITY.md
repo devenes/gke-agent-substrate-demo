@@ -9,7 +9,7 @@ Security fixes and dependency updates target the latest release on the `master` 
 Please **do not** open public GitHub issues for suspected security vulnerabilities.
 
 Instead, report vulnerabilities privately through GitHub Security Advisories:
-- https://github.com/devenes/gke-agent-substrate-demo/security/advisories/new
+- https://github.com/devenes/gke-agent-substrate-workshop/security/advisories/new
 
 Include a clear description of the issue, reproduction steps, affected files or manifests, and any suggested remediation. You will receive an acknowledgement as quickly as possible.
 

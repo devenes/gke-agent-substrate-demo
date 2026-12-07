@@ -2,7 +2,7 @@ project_id = "your-gcp-project-id"
 region     = "us-central1"
 zone       = "us-central1-a"
 
-cluster_name    = "gke-agent-substrate-demo"
+cluster_name    = "gke-agent-substrate-workshop"
 gke_version     = "1.37"
 release_channel = "RAPID"
 

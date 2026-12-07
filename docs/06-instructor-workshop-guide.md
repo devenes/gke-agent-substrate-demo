@@ -88,3 +88,7 @@ A: No. Agent Substrate runs standard OCI container images inside gVisor or micro
 
 **Q: Can actors run GPU workloads?**
 A: Not today. Device/GPU passthrough is currently unsupported in Agent Substrate v1.0.x because GPU memory state cannot easily checkpoint and resume onto arbitrary hardware. Run CPU-based agent runtimes on Agent Substrate and call GPU inference endpoints (such as GKE Inference Gateway or Vertex AI) through `EgressPolicy`.
+
+## Next Step
+
+For production architecture, Cloud SQL HA, zero-downtime worker upgrades, and real Gemini/Vertex AI egress patterns, continue to [07. Advanced Production Patterns](07-advanced-production-patterns.md).

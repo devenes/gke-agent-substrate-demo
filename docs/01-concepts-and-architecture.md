@@ -1,6 +1,6 @@
 # 01. Concepts and Architecture
 
-This guide explains why AI agents need a new execution layer on Kubernetes and how Agent Substrate solves that problem on Google Kubernetes Engine (GKE).
+This guide explains why AI agents need a new execution layer on Kubernetes and how Agent Substrate solves that problem on Google Kubernetes Engine (GKE). New to gVisor, microVMs, SPIFFE mTLS, or Workload Identity Federation? Start with [00. Foundations and Prerequisites](00-foundations-and-prerequisites.md).
 
 ## 1. Why Standard Kubernetes Pods Struggle With AI Agents
 

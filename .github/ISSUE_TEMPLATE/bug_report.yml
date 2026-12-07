@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a bug in Terraform, scripts, demo apps, manifests, or lab guides
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly and include which lab or Makefile target failed.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: GKE version, Agent Substrate version, OS/arch, Terraform version, Go version.
+      placeholder: |
+        - GKE version: 1.37.x
+        - Agent Substrate version: v1.0.1
+        - OS / Arch: macOS arm64 / Linux amd64
+        - Terraform: 1.17.x
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Output
+      description: Paste sanitized command output or pod logs (remove any personal project IDs or tokens).
+      render: shell

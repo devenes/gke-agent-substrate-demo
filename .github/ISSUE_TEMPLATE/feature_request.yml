@@ -1,0 +1,19 @@
+name: Feature or Lab Request
+description: Propose a new workshop lab, demo capability, or documentation guide
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Summary
+      description: What capability, lab scenario, or guide would you like to add?
+    validations:
+      required: true
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Learning Outcome / Use Case
+      description: What Agent Substrate or GKE concept does this demonstrate?
+    validations:
+      required: true

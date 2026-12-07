@@ -14,7 +14,7 @@ kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.c
 # Control plane health
 kubectl -n ate-system get pods,svc,networkpolicy
 kubectl -n ate-system logs deployment/ate-api-server --tail=100
-kubectl -n ate-system logs deployment/atenet-router -c ext-proc --tail=100
+kubectl -n ate-system logs deployment/atenet-router -c atenet-router --tail=100
 kubectl -n ate-system logs deployment/atenet-egress -c ext-proc --tail=100
 
 # WorkerPools, Workers, and Actors
@@ -83,12 +83,17 @@ kubectl label namespace <client-namespace> ate.dev/api-access=true
 
 **Causes and Fixes:**
 - **TLS unknown authority:** The actor's `ActorTemplate` did not mount the `egress-mitm.ate.dev` `trustBundle` or did not set `SSL_CERT_DIR=/run/ate/egress-trust-bundle`. Check [`stateful-agent-memory.yaml`](../manifests/substrate/templates/stateful-agent-memory.yaml).
-- **HTTP 403 on `credentialUri`:** `k8s-credential-provider` starts with an empty default-deny namespace policy. Check the live policy status on port `4040`:
+- **HTTP 403 on `credentialUri`:** `k8s-credential-provider` starts with an empty default-deny namespace policy and loads `/etc/k8s-credential-provider/namespace-policy.yaml` **once at startup** in `v1.0.1` (it does not hot-reload ConfigMap edits). After applying [`credential-provider-namespace-policy.yaml`](../manifests/k8s/policies/credential-provider-namespace-policy.yaml), restart the Deployment:
+  ```bash
+  kubectl -n ate-system rollout restart deployment/k8s-credential-provider
+  kubectl -n ate-system rollout status deployment/k8s-credential-provider --timeout=60s
+  ```
+  You can also inspect live grants on port `4040`:
   ```bash
   kubectl -n ate-system port-forward deployment/k8s-credential-provider 4040:4040
   curl -s 'http://127.0.0.1:4040/statusz?format=json' | jq '{policy_grant_details, policy_error}'
   ```
-  Wait up to 60 seconds for kubelet ConfigMap sync after applying [`credential-provider-namespace-policy.yaml`](../manifests/k8s/policies/credential-provider-namespace-policy.yaml).
+- **Delay after creating or changing an `EgressPolicy` on a running actor:** The sandbox DNS relay takes up to 5 seconds to observe a newly attached policy, and `atenet-egress` caches egress policy lookups for `--egress-policy-cache-ttl` (default `10s`). Also note that `kubectl ate update egress-policy` enforces optimistic concurrency (`metadata.uid` and `metadata.version` preconditions from `get egress-policy -o yaml`); for static manifests, delete and recreate the policy or inject those metadata fields first.
 - **HTTP 403 on loopback/metadata IP:** Expected hardening in v1.0.1. `atenet-egress` blocks loopback, link-local, and cloud metadata IPs (`169.254.169.254`) even if a hostname resolves to them.
 - **Check exact denial reason:**
   ```bash
@@ -128,6 +133,14 @@ kubectl label namespace <client-namespace> ate.dev/api-access=true
 
 **Rule:** `ate-setup` defaults `ATE_API_AUTHZ_BOOTSTRAP_OWNERS` to `system:serviceaccount:ate-system:ate-client` so demos work out of the box. In any shared or production cluster, override `ATE_API_AUTHZ_BOOTSTRAP_OWNERS` with explicit human admin identities (OIDC `sub` claims) and restrict RBAC on `serviceaccounts/token` in `ate-system`.
 
+### 2.11 Bundled PostgreSQL PVC Fails With `Quota 'SSD_TOTAL_GB' exceeded`
+
+**Symptom:** `make substrate-install` times out waiting for `statefulset/postgres`, and `kubectl -n ate-system describe pvc data-postgres-0` shows `QUOTA_EXCEEDED: Quota 'SSD_TOTAL_GB' exceeded. Limit: 500.0`.
+
+**Cause:** Bundled PostgreSQL requests a `500Gi` PVC. On GKE's default `standard-rwo` (`pd-balanced`) StorageClass, `500Gi` plus `pd-balanced` node boot disks exceeds the default `500 GB` regional `SSD_TOTAL_GB` quota on standard GCP projects.
+
+**Fix:** [`scripts/install-substrate.sh`](../scripts/install-substrate.sh) defaults `--ateapi-postgres-storage-class=standard` (`pd-standard`, backed by `DISKS_TOTAL_GB`). If an earlier failed install left a pending claim on `standard-rwo`, delete `statefulset/postgres` and `pvc/data-postgres-0` in `ate-system`, then re-run `make substrate-install`.
+
 ## 3. Observability and Managed Prometheus Checks
 
 [`terraform/gke.tf`](../terraform/gke.tf) enables Google Cloud Managed Service for Prometheus (`managed_prometheus { enabled = true }`). Combine CLI live views with Cloud Monitoring metrics when diagnosing capacity or latency spikes:
@@ -137,7 +150,7 @@ kubectl label namespace <client-namespace> ate.dev/api-access=true
 kubectl ate top workers
 
 # Inspect active parked requests and resume latency logs in atenet-router
-kubectl -n ate-system logs deployment/atenet-router -c ext-proc --tail=100
+kubectl -n ate-system logs deployment/atenet-router -c atenet-router --tail=100
 
 # Verify k8s-credential-provider live namespace policy grants and Secret cache
 kubectl -n ate-system port-forward deployment/k8s-credential-provider 4040:4040

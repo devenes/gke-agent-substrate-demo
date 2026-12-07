@@ -142,6 +142,9 @@ The default 5-node workshop topology in `us-central1` runs on-demand VMs plus GK
 
 Always run `make labs-clean && make substrate-uninstall && make infra-down` after finishing a workshop session so compute charges stop immediately. For shared team environments, copy [`terraform/backend.tf.example`](../terraform/backend.tf.example) to `terraform/backend.tf` to store Terraform state in a versioned GCS bucket.
 
+> [!NOTE]
+> **Regional `SSD_TOTAL_GB` Quota and Bundled PostgreSQL:** Agent Substrate's bundled PostgreSQL StatefulSet requests a `500Gi` PVC. On standard GCP projects with the default `500 GB` regional `SSD_TOTAL_GB` quota, provisioning that PVC on `standard-rwo` (`pd-balanced`) fails with `QUOTA_EXCEEDED` once node boot disks are counted. [`scripts/install-substrate.sh`](../scripts/install-substrate.sh) defaults `--ateapi-postgres-storage-class=standard` (`pd-standard`, which uses the `4096 GB` `DISKS_TOTAL_GB` quota) so workshops deploy cleanly without a quota increase. For production clusters with raised SSD quota or C4/N4 nodes, override with `ATE_API_POSTGRES_STORAGE_CLASS=standard-rwo` (or `dynamic-rwo`, or use Cloud SQL).
+
 ## Next Step
 
 Proceed to [04. Hands-On Labs Step-by-Step Guide](04-labs-step-by-step-guide.md) to run all 8 workshop demos end to end.
